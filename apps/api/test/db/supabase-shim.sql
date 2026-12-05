@@ -22,3 +22,8 @@ grant usage on schema public to anon, authenticated, service_role;
 alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges for role postgres in schema public grant all on functions to anon, authenticated, service_role;
+
+-- Stand-in for another application sharing the same Supabase project (production has
+-- one). Created before our migrations with browser grants; tests assert it is untouched.
+create table if not exists public.other_app_records (id int primary key, note text);
+grant select on public.other_app_records to anon, authenticated;

@@ -58,11 +58,15 @@ export async function dropDatabase(client: pg.Client, name: string): Promise<voi
   await admin.end();
 }
 
-/** Every ordinary table in the public schema. */
-export async function publicTables(client: pg.Client): Promise<string[]> {
-  const { rows } = await client.query<{ relname: string }>(
-    `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'public' and c.relkind = 'r' order by c.relname`,
-  );
-  return rows.map((row) => row.relname);
+/** Tables created by this application's migrations (other apps may share the schema). */
+export function camlukTables(): string[] {
+  const sql = migrationFiles()
+    .map((file) => readFileSync(path.join(migrationsDir, file), "utf8"))
+    .join("\n")
+    .replace(/--.*$/gm, "")
+    .toLowerCase();
+  const names = [...sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?([a-z0-9_.]+)/g)]
+    .map((match) => match[1].replace(/^public\./, ""))
+    .filter((name) => !name.includes("."));
+  return [...new Set(names)].sort();
 }

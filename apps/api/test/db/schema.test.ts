@@ -8,7 +8,7 @@ import {
   dropDatabase,
   migrationFiles,
   migrationsDir,
-  publicTables,
+  camlukTables,
 } from "./harness.js";
 
 const DB = "camluk_schema_test";
@@ -75,10 +75,14 @@ describe("schema built from supabase/migrations", () => {
 });
 
 describe("row level security and grants", () => {
-  test("RLS is enabled on every public table", async () => {
+  test("RLS is enabled on every Camluk table", async () => {
+    const tables = camlukTables();
+    assert.ok(tables.length >= 14, `expected at least 14 tables, found ${tables.length}`);
     const { rows } = await db.query<{ relname: string }>(
       `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`,
+       where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
+         and c.relname = any($1)`,
+      [tables],
     );
     assert.deepEqual(
       rows.map((row) => row.relname),
@@ -87,11 +91,9 @@ describe("row level security and grants", () => {
     );
   });
 
-  test("anon and authenticated cannot read or write any public table", async () => {
-    const tables = await publicTables(db);
-    assert.ok(tables.length >= 14, `expected at least 14 tables, found ${tables.length}`);
+  test("anon and authenticated cannot read or write any Camluk table", async () => {
     for (const role of ["anon", "authenticated"]) {
-      for (const table of tables) {
+      for (const table of camlukTables()) {
         assert.equal(
           await attemptAs(role, `select * from public.${table} limit 1`),
           "42501",
@@ -106,18 +108,16 @@ describe("row level security and grants", () => {
     }
   });
 
-  test("tables created by later migrations are not exposed to browser roles", async () => {
-    await db.query("begin");
-    try {
-      await db.query("create table public.future_table (id int)");
-      const { rows } = await db.query<{ grantee: string }>(
-        `select grantee from information_schema.role_table_grants
-         where table_name = 'future_table' and grantee in ('anon', 'authenticated')`,
-      );
-      assert.deepEqual(rows, []);
-    } finally {
-      await db.query("rollback");
-    }
+  test("tables belonging to another app in the shared project are untouched", async () => {
+    const { rows } = await db.query<{ relrowsecurity: boolean }>(
+      `select relrowsecurity from pg_class where oid = 'public.other_app_records'::regclass`,
+    );
+    assert.equal(rows[0].relrowsecurity, false, "our migrations changed another app's RLS");
+    assert.equal(
+      await attemptAs("anon", "select * from public.other_app_records limit 1"),
+      null,
+      "our migrations revoked another app's grants",
+    );
   });
 
   test("the service role keeps access", async () => {

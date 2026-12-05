@@ -20,7 +20,7 @@ const sql = files
 
 const normalise = (name: string) => name.replace(/^public\./, "");
 
-test("every table created by a migration explicitly enables row level security", () => {
+test("every table created by a migration enables RLS and revokes browser roles", () => {
   const created = new Set(
     [...sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?([a-z0-9_.]+)/g)]
       .map((match) => normalise(match[1]))
@@ -37,6 +37,23 @@ test("every table created by a migration explicitly enables row level security",
     [],
     `tables without "enable row level security": ${missing.join(", ")}`,
   );
+
+  const revoked = new Set(
+    [...sql.matchAll(/revoke\s+all\s+on\s+(?:table\s+)?([a-z0-9_.,\s]+?)\s+from\s+anon/g)].flatMap(
+      (match) => match[1].split(",").map((name) => normalise(name.trim())),
+    ),
+  );
+  const exposed = [...created].filter((table) => !revoked.has(table));
+  assert.deepEqual(
+    exposed,
+    [],
+    `tables without an explicit browser-role revoke: ${exposed.join(", ")}`,
+  );
+});
+
+test("migrations never change privileges schema-wide (the project is shared with another app)", () => {
+  assert.doesNotMatch(sql, /on\s+all\s+(tables|sequences|functions)\s+in\s+schema/);
+  assert.doesNotMatch(sql, /alter\s+default\s+privileges/);
 });
 
 test("migration file names are timestamped and unique", () => {
