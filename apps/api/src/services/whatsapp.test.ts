@@ -96,3 +96,10 @@ test("ignores unsupported message types and malformed webhook collections", () =
   assert.deepEqual(result, { messages: [], statuses: [] });
   assert.deepEqual(parseWhatsAppWebhook({}), { messages: [], statuses: [] });
 });
+
+test("channels without stored credentials decrypt to empty (not configured)", async () => {
+  const { decryptOptionalWhatsAppSecret } = await import("./whatsapp-channels.js");
+  assert.equal(decryptOptionalWhatsAppSecret(null), "");
+  assert.equal(decryptOptionalWhatsAppSecret(undefined), "");
+  assert.equal(decryptOptionalWhatsAppSecret(""), "");
+});
