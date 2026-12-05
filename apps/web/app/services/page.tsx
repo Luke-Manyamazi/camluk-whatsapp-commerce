@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Sidebar from "../../components/Sidebar";
 import { apiFetch } from "@/lib/api";
+import { errorMessage } from "@/lib/query";
 
 type Service = {
   id: string;
@@ -26,10 +28,20 @@ function formatCategory(category: string) {
 }
 
 export default function ServicesPage() {
-  const [services, setServices] = useState<Service[]>([]);
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
+  const queryKey = ["services", "list"];
+  const query = useQuery({
+    queryKey,
+    queryFn: async () => (await apiFetch<ServicesResponse>("/api/services")).services ?? [],
+  });
+  const services = query.data ?? [];
+  const loading = query.isPending;
+  const error = query.error
+    ? errorMessage(query.error, "Unable to load services. Please try again.")
+    : "";
+  const loadServices = () => query.refetch();
+  const setServices = (update: (items: Service[]) => Service[]) =>
+    queryClient.setQueryData<Service[]>(queryKey, (items) => update(items ?? []));
 
   const [showAddForm, setShowAddForm] = useState(false);
 
@@ -43,29 +55,6 @@ export default function ServicesPage() {
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
-
-  async function loadServices() {
-    try {
-      setLoading(true);
-      setError("");
-
-      const data = await apiFetch<ServicesResponse>("/api/services");
-
-      setServices(data.services ?? []);
-    } catch (error) {
-      console.error(error);
-
-      setError(
-        error instanceof Error ? error.message : "Unable to load services. Please try again.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadServices();
-  }, []);
 
   async function handleAddService(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

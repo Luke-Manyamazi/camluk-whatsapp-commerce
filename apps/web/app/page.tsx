@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { apiFetch, getActiveBusinessId } from "@/lib/api";
 import LogoutButton from "@/components/logout-button";
 
@@ -109,15 +109,9 @@ function LoadingRows({ label }: { label: string }) {
 }
 
 export default function Home() {
-  const [data, setData] = useState<DashboardData>(emptyData);
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
+  const query = useQuery({
+    queryKey: ["dashboard", "overview"],
+    queryFn: async () => {
       const [businesses, services, conversations, leads, customers] = await Promise.all([
         apiFetch<{ businesses: Business[] }>("/api/businesses"),
         apiFetch<{ services: Service[] }>("/api/services"),
@@ -130,29 +124,26 @@ export default function Home() {
         apiFetch<{ customers: unknown[]; pagination: Pagination }>("/api/customers?page=1&limit=1"),
       ]);
       const activeId = getActiveBusinessId();
-      const selectedBusiness =
+      const business =
         businesses.businesses.find((item) => item.id === activeId && item.status === "active") ??
         businesses.businesses.find((item) => item.status === "active") ??
         null;
-      setBusiness(selectedBusiness);
-      setData({
+      const data: DashboardData = {
         services: services.services || [],
         conversations: conversations.conversations || [],
         conversationTotal: conversations.pagination?.total ?? 0,
         customerTotal: customers.pagination?.total ?? 0,
         leads: leads.leads || [],
         leadSummary: leads.summary || emptySummary,
-      });
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadDashboard();
-  }, [loadDashboard]);
+      };
+      return { business, data };
+    },
+  });
+  const data = query.data?.data ?? emptyData;
+  const business = query.data?.business ?? null;
+  const loading = query.isFetching;
+  const error = query.isError;
+  const loadDashboard = () => query.refetch();
 
   const openRequests =
     data.leadSummary.new + data.leadSummary.contacted + data.leadSummary.qualified;

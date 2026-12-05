@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import { errorMessage } from "@/lib/query";
 
 type Member = {
   id: string;
@@ -29,26 +31,19 @@ type Business = {
 
 export default function BusinessAdminPage() {
   const { id } = useParams<{ id: string }>();
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const queryKey = ["platform", "business", id];
+  const query = useQuery({
+    queryKey,
+    queryFn: async () =>
+      (await apiFetch<{ business: Business }>(`/api/platform/businesses/${id}`)).business,
+  });
+  const business = query.data ?? null;
+  const loading = query.isPending;
+  const [actionError, setActionError] = useState("");
+  const error =
+    actionError || (query.error ? errorMessage(query.error, "Unable to load business.") : "");
   const [actionLoading, setActionLoading] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const result = await apiFetch<{ business: Business }>(`/api/platform/businesses/${id}`);
-      setBusiness(result.business);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load business.");
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   async function setStatus(status: string) {
     const message =
@@ -60,14 +55,16 @@ export default function BusinessAdminPage() {
     if (!window.confirm(message)) return;
     try {
       setActionLoading(true);
-      setError("");
+      setActionError("");
       const result = await apiFetch<{ business: Business }>(`/api/platform/businesses/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ status }),
       });
-      setBusiness((current) => (current ? { ...current, ...result.business } : current));
+      queryClient.setQueryData<Business>(queryKey, (current) =>
+        current ? { ...current, ...result.business } : current,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update business.");
+      setActionError(errorMessage(err, "Unable to update business."));
     } finally {
       setActionLoading(false);
     }

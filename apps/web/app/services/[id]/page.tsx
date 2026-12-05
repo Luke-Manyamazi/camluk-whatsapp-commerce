@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { use, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Sidebar from "../../../components/Sidebar";
 import { apiFetch } from "@/lib/api";
+import { errorMessage } from "@/lib/query";
 
 type Service = {
   id: string;
@@ -17,15 +20,20 @@ type ServiceResponse = {
   service: Service;
 };
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-
 export default function ServiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
 
-  const [service, setService] = useState<Service | null>(null);
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const queryKey = ["services", "detail", id];
+  const query = useQuery({
+    queryKey,
+    queryFn: async () => (await apiFetch<ServiceResponse>(`/api/services/${id}`)).service,
+  });
+  const service = query.data ?? null;
+  const loading = query.isPending;
+  const error = query.error ? errorMessage(query.error, "Unable to load service.") : "";
+  const loadService = () => void query.refetch();
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
@@ -38,33 +46,16 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ id: st
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  async function loadService() {
-    try {
-      setLoading(true);
-      setError("");
-
-      const data = await apiFetch<ServiceResponse>(`/api/services/${id}`);
-
-      const loadedService = data.service;
-
-      setService(loadedService);
-
-      setName(loadedService.name);
-      setCategory(loadedService.category);
-      setDescription(loadedService.description ?? "");
-      setActive(loadedService.active);
-    } catch (error) {
-      console.error(error);
-
-      setError(error instanceof Error ? error.message : "Unable to load service.");
-    } finally {
-      setLoading(false);
-    }
+  // Reset the form whenever a new copy of the service arrives (initial load, refetch or save).
+  // Adjusting state during render is React's recommended alternative to a syncing effect.
+  const [formSource, setFormSource] = useState<Service | null>(null);
+  if (service && service !== formSource) {
+    setFormSource(service);
+    setName(service.name);
+    setCategory(service.category);
+    setDescription(service.description ?? "");
+    setActive(service.active);
   }
-
-  useEffect(() => {
-    loadService();
-  }, [id]);
 
   async function handleUpdate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -90,12 +81,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ id: st
         }),
       });
 
-      setService(data.service);
-
-      setName(data.service.name);
-      setCategory(data.service.category);
-      setDescription(data.service.description ?? "");
-      setActive(data.service.active);
+      queryClient.setQueryData(queryKey, data.service);
 
       setSuccessMessage("Service updated successfully.");
     } catch (error) {
@@ -122,7 +108,8 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ id: st
         method: "DELETE",
       });
 
-      window.location.href = "/services";
+      await queryClient.invalidateQueries({ queryKey: ["services"] });
+      router.push("/services");
     } catch (error) {
       console.error(error);
 

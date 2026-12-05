@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { use, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Sidebar from "../../../components/Sidebar";
 import { apiFetch } from "../../../lib/api";
 
@@ -22,38 +23,34 @@ const formatStatus = (status: string) =>
   status.replace(/-/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
 
 export default function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { id } = use(params);
+  const queryClient = useQueryClient();
+  const queryKey = ["customers", "detail", id];
+  const query = useQuery({
+    queryKey,
+    queryFn: async () => (await apiFetch<{ customer: Customer }>(`/api/customers/${id}`)).customer,
+  });
+  const customer = query.data ?? null;
+  const loading = query.isPending;
+  const error = query.isError ? "Unable to load customer. Please try again." : "";
+  const loadCustomer = () => void query.refetch();
+  const setCustomer = (next: Customer) => queryClient.setQueryData(queryKey, next);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "", tags: "", notes: "" });
-  async function loadCustomer() {
-    setLoading(true);
-    setError("");
-    try {
-      const { id } = await params;
-      const data = await apiFetch<{ customer: Customer }>(`/api/customers/${id}`);
-      setCustomer(data.customer);
-      setForm({
-        name: data.customer.name,
-        phone: data.customer.phone,
-        email: data.customer.email,
-        tags: data.customer.tags.join(", "),
-        notes: data.customer.notes,
-      });
-    } catch (e) {
-      console.error(e);
-      setError("Unable to load customer. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+  function startEditing(current: Customer) {
+    setForm({
+      name: current.name,
+      phone: current.phone,
+      email: current.email,
+      tags: current.tags.join(", "),
+      notes: current.notes,
+    });
+    setSaveError("");
+    setEditing(true);
   }
-  useEffect(() => {
-    loadCustomer();
-  }, [params]);
   async function saveCustomer(event: React.FormEvent) {
     event.preventDefault();
     if (!customer) return;
@@ -124,10 +121,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
                   </div>
                   {!editing && (
                     <button
-                      onClick={() => {
-                        setSaveError("");
-                        setEditing(true);
-                      }}
+                      onClick={() => startEditing(customer)}
                       className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium hover:bg-slate-800"
                     >
                       Edit customer

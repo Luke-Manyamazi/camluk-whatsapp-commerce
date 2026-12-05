@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import Sidebar from "../../components/Sidebar";
 import { apiFetch } from "../../lib/api";
@@ -16,39 +17,30 @@ type Conversation = {
 type Pagination = { page: number; limit: number; total: number; totalPages: number };
 
 export default function ConversationsPage() {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({
-    page: 1,
-    limit: 5,
-    total: 0,
-    totalPages: 0,
-  });
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    setLoading(true);
-    setError(false);
-    const params = new URLSearchParams({ page: String(page), limit: "5" });
-    if (search) params.set("search", search);
-    if (status) params.set("status", status);
-    apiFetch<{ conversations: Conversation[]; pagination: Pagination }>(
-      `/api/conversations?${params}`,
-    )
-      .then((data) => {
-        setConversations(data.conversations || []);
-        setPagination(data.pagination);
-      })
-      .catch((err) => {
-        console.error(err);
-        setError(true);
-      })
-      .finally(() => setLoading(false));
-  }, [page, search, status]);
+  const query = useQuery({
+    queryKey: ["conversations", "list", { page, search, status }],
+    queryFn: () => {
+      const params = new URLSearchParams({ page: String(page), limit: "5" });
+      if (search) params.set("search", search);
+      if (status) params.set("status", status);
+      return apiFetch<{ conversations: Conversation[]; pagination: Pagination }>(
+        `/api/conversations?${params}`,
+      );
+    },
+  });
+  const conversations = query.data?.conversations ?? [];
+  const pagination: Pagination = query.data?.pagination ?? {
+    page: 1,
+    limit: 5,
+    total: 0,
+    totalPages: 0,
+  };
+  const loading = query.isPending;
+  const error = query.isError;
 
   function applySearch(event: React.FormEvent) {
     event.preventDefault();
@@ -111,7 +103,7 @@ export default function ConversationsPage() {
             {error && (
               <div className="rounded-xl border border-red-900 bg-red-950/30 p-10 text-center text-sm text-red-400">
                 Unable to load conversations.{" "}
-                <button onClick={() => setStatus(status)} className="underline">
+                <button onClick={() => void query.refetch()} className="underline">
                   Retry
                 </button>
               </div>

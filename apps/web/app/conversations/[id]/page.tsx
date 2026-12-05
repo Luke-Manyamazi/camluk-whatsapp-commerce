@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { use, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Sidebar from "../../../components/Sidebar";
 import { apiFetch } from "../../../lib/api";
+import { errorMessage } from "../../../lib/query";
 
 type Conversation = {
   id: string;
@@ -57,58 +59,52 @@ const formatDate = (value: string) =>
   new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 export default function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
-  const [id, setId] = useState("");
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { id } = use(params);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [messagesLoading, setMessagesLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [actionError, setError] = useState("");
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [retrying, setRetrying] = useState("");
 
-  async function loadConversation(conversationId: string, filter = statusFilter) {
-    setLoading(true);
-    setMessagesLoading(true);
-    setError("");
-    try {
+  // Sidebar list: filtered by status on the server, by search text on the client.
+  const listKey = ["conversations", "sidebar", statusFilter];
+  const listQuery = useQuery({
+    queryKey: listKey,
+    queryFn: async () => {
       const query = new URLSearchParams({ page: "1", limit: "50" });
-      if (search.trim()) query.set("search", search.trim());
-      if (filter) query.set("status", filter);
-      const [c, m] = await Promise.all([
-        apiFetch<{ conversations: Conversation[] }>(`/api/conversations?${query.toString()}`),
-        apiFetch<{ messages: Message[] }>(`/api/messages/${conversationId}`),
-      ]);
-      setConversations(c.conversations || []);
-      setMessages(m.messages || []);
-      await apiFetch(`/api/conversations/${conversationId}/read`, { method: "POST" });
-    } catch (e) {
-      console.error(e);
-      setError(e instanceof Error ? e.message : "Unable to load this conversation.");
-    } finally {
-      setLoading(false);
-      setMessagesLoading(false);
-    }
-  }
+      if (statusFilter) query.set("status", statusFilter);
+      const c = await apiFetch<{ conversations: Conversation[] }>(
+        `/api/conversations?${query.toString()}`,
+      );
+      return c.conversations || [];
+    },
+  });
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const resolved = await params;
-      if (!active) return;
-      setId(resolved.id);
-    })();
-    return () => {
-      active = false;
-    };
-  }, [params]);
+  // Messages for the open conversation. Loading them marks the conversation as read.
+  const messagesKey = ["messages", id];
+  const messagesQuery = useQuery({
+    queryKey: messagesKey,
+    queryFn: async () => {
+      const m = await apiFetch<{ messages: Message[] }>(`/api/messages/${id}`);
+      await apiFetch(`/api/conversations/${id}/read`, { method: "POST" });
+      return m.messages || [];
+    },
+  });
 
-  useEffect(() => {
-    if (id) void loadConversation(id);
-  }, [id]);
+  const conversations = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+  const messages = messagesQuery.data ?? [];
+  const loading = listQuery.isPending;
+  const messagesLoading = messagesQuery.isPending;
+  const loadError = listQuery.error ?? messagesQuery.error;
+  const error =
+    actionError || (loadError ? errorMessage(loadError, "Unable to load this conversation.") : "");
+  const setMessages = (update: (items: Message[]) => Message[]) =>
+    queryClient.setQueryData<Message[]>(messagesKey, (items) => update(items ?? []));
+  const setConversations = (update: (items: Conversation[]) => Conversation[]) =>
+    queryClient.setQueryData<Conversation[]>(listKey, (items) => update(items ?? []));
 
   const conversation = conversations.find((c) => c.id === id);
   const filtered = useMemo(() => {
@@ -202,7 +198,6 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                     value={statusFilter}
                     onChange={(e) => {
                       setStatusFilter(e.target.value);
-                      if (id) void loadConversation(id, e.target.value);
                     }}
                     className="w-28 rounded-lg border border-slate-700 bg-slate-950 px-2 py-2.5 text-xs outline-none"
                   >

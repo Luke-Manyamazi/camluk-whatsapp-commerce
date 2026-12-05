@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
+import { errorMessage } from "@/lib/query";
 import LogoutButton from "@/components/logout-button";
 
 type Business = {
@@ -27,29 +28,20 @@ function formatDate(value: string) {
 }
 
 export default function PlatformAdminPage() {
-  const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [me, setMe] = useState<PlatformMe | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
+  const query = useQuery({
+    queryKey: ["platform", "overview"],
+    queryFn: async () => {
       const [identity, data] = await Promise.all([
         apiFetch<PlatformMe>("/api/platform/me"),
         apiFetch<{ businesses: Business[] }>("/api/platform/businesses"),
       ]);
-      setMe(identity);
-      setBusinesses(data.businesses ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load platform data.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
+      return { me: identity, businesses: data.businesses ?? [] };
+    },
+  });
+  const me = query.data?.me ?? null;
+  const businesses = query.data?.businesses ?? [];
+  const loading = query.isFetching;
+  const error = query.error ? errorMessage(query.error, "Unable to load platform data.") : "";
   const totals = businesses.reduce(
     (acc, b) => ({
       customers: acc.customers + b.customers,
@@ -98,7 +90,7 @@ export default function PlatformAdminPage() {
           </div>
           <div className="flex gap-3">
             <button
-              onClick={() => void load()}
+              onClick={() => void query.refetch()}
               disabled={loading}
               className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 disabled:opacity-50"
             >

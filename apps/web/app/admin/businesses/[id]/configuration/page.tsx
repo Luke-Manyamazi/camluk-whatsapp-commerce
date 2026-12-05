@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import { errorMessage } from "@/lib/query";
 
 type Rule = {
   id: string;
@@ -31,8 +33,19 @@ const input =
 
 export default function BusinessConfigurationPage() {
   const { id } = useParams<{ id: string }>();
-  const [rules, setRules] = useState<Rule[]>([]);
-  const [channels, setChannels] = useState<Channel[]>([]);
+  const query = useQuery({
+    queryKey: ["platform", "business", id, "configuration"],
+    queryFn: async () => {
+      const [r, c] = await Promise.all([
+        apiFetch<{ rules: Rule[] }>(`/api/platform/businesses/${id}/automation`),
+        apiFetch<{ channels: Channel[] }>(`/api/platform/businesses/${id}/whatsapp`),
+      ]);
+      return { rules: r.rules ?? [], channels: c.channels ?? [] };
+    },
+  });
+  const rules = query.data?.rules ?? [];
+  const channels = query.data?.channels ?? [];
+  const load = () => query.refetch();
   const [rule, setRule] = useState({
     name: "",
     description: "",
@@ -51,31 +64,12 @@ export default function BusinessConfigurationPage() {
   });
   const [editingRule, setEditingRule] = useState<string | null>(null);
   const [editingChannel, setEditingChannel] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const loading = query.isPending;
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-
-  async function load() {
-    setLoading(true);
-    setError("");
-    try {
-      const [r, c] = await Promise.all([
-        apiFetch<{ rules: Rule[] }>(`/api/platform/businesses/${id}/automation`),
-        apiFetch<{ channels: Channel[] }>(`/api/platform/businesses/${id}/whatsapp`),
-      ]);
-      setRules(r.rules ?? []);
-      setChannels(c.channels ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load configuration.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void load();
-  }, [id]);
+  const [actionError, setError] = useState("");
+  const error =
+    actionError || (query.error ? errorMessage(query.error, "Unable to load configuration.") : "");
 
   function resetRule() {
     setEditingRule(null);

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Sidebar from "../../components/Sidebar";
 import { apiFetch } from "../../lib/api";
 
@@ -23,41 +24,29 @@ function formatDate(date: string | null) {
 }
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({
+  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const query = useQuery({
+    queryKey: ["customers", "list", { page, search }],
+    queryFn: () => {
+      const params = new URLSearchParams({ page: String(page), limit: "5" });
+      if (search) params.set("search", search);
+      return apiFetch<{ customers: Customer[]; pagination: Pagination }>(
+        `/api/customers?${params}`,
+      );
+    },
+  });
+  const customers = query.data?.customers ?? [];
+  const pagination: Pagination = query.data?.pagination ?? {
     page: 1,
     limit: 5,
     total: 0,
     totalPages: 0,
-  });
-  const [page, setPage] = useState(1);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const loadCustomers = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const params = new URLSearchParams({ page: String(page), limit: "5" });
-      if (search) params.set("search", search);
-      const data = await apiFetch<{ customers: Customer[]; pagination: Pagination }>(
-        `/api/customers?${params}`,
-      );
-      setCustomers(data.customers ?? []);
-      setPagination(data.pagination);
-    } catch (err) {
-      console.error(err);
-      setError("Unable to load customers. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, search]);
-
-  useEffect(() => {
-    loadCustomers();
-  }, [loadCustomers]);
+  };
+  const loading = query.isPending;
+  const error = query.isError ? "Unable to load customers. Please try again." : "";
+  const loadCustomers = () => void query.refetch();
 
   function applySearch(event: React.FormEvent) {
     event.preventDefault();

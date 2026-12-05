@@ -14,10 +14,8 @@ export default function BusinessSwitcher() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (pathname.startsWith("/admin")) {
-      setLoading(false);
-      return;
-    }
+    // The switcher is hidden on platform-admin pages (see the render guard below).
+    if (pathname.startsWith("/admin")) return;
 
     let mounted = true;
     void apiFetch<BusinessesResponse>("/api/businesses")

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import Sidebar from "../../components/Sidebar";
 import { apiFetch } from "../../lib/api";
@@ -54,26 +55,9 @@ function formatStatus(status: string) {
 }
 
 export default function LeadsPage() {
-  const [leads, setLeads] = useState<Lead[]>([]);
   const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState<Pagination>({
-    page: 1,
-    limit: 5,
-    total: 0,
-    totalPages: 0,
-  });
-  const [summary, setSummary] = useState<Summary>({
-    total: 0,
-    new: 0,
-    contacted: 0,
-    qualified: 0,
-    converted: 0,
-    lost: 0,
-  });
   const [status, setStatus] = useState("");
   const [service, setService] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const services = [
     "web-development",
     "business-software",
@@ -81,25 +65,34 @@ export default function LeadsPage() {
     "cloud-deployment",
     "general",
   ];
-
-  useEffect(() => {
-    setLoading(true);
-    setError("");
-    const params = new URLSearchParams({ page: String(page), limit: "5" });
-    if (status) params.set("status", status);
-    if (service) params.set("service", service);
-    apiFetch<{ leads: Lead[]; pagination: Pagination; summary: Summary }>(`/api/leads?${params}`)
-      .then((data) => {
-        setLeads(data.leads || []);
-        setPagination(data.pagination);
-        setSummary(data.summary);
-      })
-      .catch((error) => {
-        console.error(error);
-        setError("Unable to load leads. Please try again.");
-      })
-      .finally(() => setLoading(false));
-  }, [page, status, service]);
+  const query = useQuery({
+    queryKey: ["leads", "list", { page, status, service }],
+    queryFn: () => {
+      const params = new URLSearchParams({ page: String(page), limit: "5" });
+      if (status) params.set("status", status);
+      if (service) params.set("service", service);
+      return apiFetch<{ leads: Lead[]; pagination: Pagination; summary: Summary }>(
+        `/api/leads?${params}`,
+      );
+    },
+  });
+  const leads = query.data?.leads ?? [];
+  const pagination: Pagination = query.data?.pagination ?? {
+    page: 1,
+    limit: 5,
+    total: 0,
+    totalPages: 0,
+  };
+  const summary: Summary = query.data?.summary ?? {
+    total: 0,
+    new: 0,
+    contacted: 0,
+    qualified: 0,
+    converted: 0,
+    lost: 0,
+  };
+  const loading = query.isPending;
+  const error = query.isError ? "Unable to load leads. Please try again." : "";
   function updateFilter(setter: (value: string) => void, value: string) {
     setPage(1);
     setter(value);
