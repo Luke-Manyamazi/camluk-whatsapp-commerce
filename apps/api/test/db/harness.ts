@@ -95,3 +95,10 @@ export async function connectTo(name: string): Promise<pg.Client> {
   await client.connect();
   return client;
 }
+
+/** A connection pool for engine code under test. */
+export function poolFor(name: string): pg.Pool {
+  const url = new URL(adminUrl());
+  url.pathname = `/${name}`;
+  return new pg.Pool({ connectionString: url.toString(), max: 4 });
+}
