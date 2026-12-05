@@ -117,11 +117,16 @@ export default function ResetPasswordPage() {
               autoComplete="new-password"
               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-slate-500"
             />
-            <p className="mt-2 text-xs text-slate-500">At least {MIN_PASSWORD_LENGTH} characters.</p>
+            <p className="mt-2 text-xs text-slate-500">
+              At least {MIN_PASSWORD_LENGTH} characters.
+            </p>
           </div>
 
           <div>
-            <label htmlFor="confirm-password" className="mb-2 block text-sm font-medium text-slate-300">
+            <label
+              htmlFor="confirm-password"
+              className="mb-2 block text-sm font-medium text-slate-300"
+            >
               Confirm password
             </label>
             <input

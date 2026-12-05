@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
 const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL ||
-  "https://camluk-whatsapp-commerce-api.onrender.com"
+  process.env.NEXT_PUBLIC_API_URL || "https://camluk-whatsapp-commerce-api.onrender.com"
 ).replace(/\/$/, "");
 
 type PlatformMe = { userId: string; role: "super_admin" | "support_admin" };
@@ -66,10 +65,7 @@ export default function LoginPage() {
     const result = await response.json();
 
     if (!response.ok) {
-      setError(
-        result?.message ||
-          "Authentication succeeded, but the API rejected the token.",
-      );
+      setError(result?.message || "Authentication succeeded, but the API rejected the token.");
       await supabase.auth.signOut();
       setLoading(false);
       return;
@@ -89,9 +85,7 @@ export default function LoginPage() {
 
         <div className="mb-6">
           <h2 className="text-xl font-semibold text-white">Sign in</h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Sign in to access your Camluk workspace.
-          </p>
+          <p className="mt-1 text-sm text-slate-400">Sign in to access your Camluk workspace.</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-5">
@@ -143,7 +137,10 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-5 text-center">
-          <Link href="/forgot-password" className="text-sm text-slate-400 underline-offset-4 hover:text-white hover:underline">
+          <Link
+            href="/forgot-password"
+            className="text-sm text-slate-400 underline-offset-4 hover:text-white hover:underline"
+          >
             Forgot your password?
           </Link>
         </div>

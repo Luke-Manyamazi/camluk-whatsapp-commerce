@@ -1,0 +1,181 @@
+import { after, before, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import type pg from "pg";
+import {
+  createMigratedDatabase,
+  dropDatabase,
+  migrationFiles,
+  migrationsDir,
+  publicTables,
+} from "./harness.js";
+
+const DB = "camluk_schema_test";
+let db: pg.Client;
+
+before(async () => {
+  db = await createMigratedDatabase(DB);
+});
+
+after(async () => {
+  if (db) await dropDatabase(db, DB);
+});
+
+async function columnExists(table: string, column: string): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `select 1 from information_schema.columns
+     where table_schema = 'public' and table_name = $1 and column_name = $2`,
+    [table, column],
+  );
+  return rowCount === 1;
+}
+
+/** Runs `sql` as `role` inside a rolled-back transaction and returns the error code, if any. */
+async function attemptAs(role: string, sql: string): Promise<string | null> {
+  await db.query("begin");
+  try {
+    await db.query(`set local role ${role}`);
+    await db.query(sql);
+    return null;
+  } catch (error) {
+    return (error as { code?: string }).code ?? "unknown";
+  } finally {
+    await db.query("rollback");
+  }
+}
+
+describe("schema built from supabase/migrations", () => {
+  test("contains every column and table the API reads", async () => {
+    const expected: Array<[string, string]> = [
+      ["businesses", "status"],
+      ["messages", "delivery_status"],
+      ["messages", "delivery_error"],
+      ["messages", "external_message_id"],
+      ["messages", "whatsapp_channel_id"],
+      ["conversations", "inbox_read_at"],
+      ["customers", "tags"],
+      ["customers", "notes"],
+      ["platform_admins", "role"],
+      ["business_onboarding", "verification_completed"],
+      ["whatsapp_channels", "access_token_encrypted"],
+    ];
+    for (const [table, column] of expected) {
+      assert.ok(await columnExists(table, column), `${table}.${column} is missing`);
+    }
+  });
+
+  test("legacy consolidation migrations are idempotent (safe on production)", async () => {
+    const rerun = migrationFiles().filter((file) => file >= "20261205100000");
+    assert.ok(rerun.length >= 3);
+    for (const file of rerun) {
+      await db.query(readFileSync(path.join(migrationsDir, file), "utf8"));
+    }
+  });
+});
+
+describe("row level security and grants", () => {
+  test("RLS is enabled on every public table", async () => {
+    const { rows } = await db.query<{ relname: string }>(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`,
+    );
+    assert.deepEqual(
+      rows.map((row) => row.relname),
+      [],
+      "tables without row level security",
+    );
+  });
+
+  test("anon and authenticated cannot read or write any public table", async () => {
+    const tables = await publicTables(db);
+    assert.ok(tables.length >= 14, `expected at least 14 tables, found ${tables.length}`);
+    for (const role of ["anon", "authenticated"]) {
+      for (const table of tables) {
+        assert.equal(
+          await attemptAs(role, `select * from public.${table} limit 1`),
+          "42501",
+          `${role} can select from ${table}`,
+        );
+        assert.equal(
+          await attemptAs(role, `delete from public.${table}`),
+          "42501",
+          `${role} can delete from ${table}`,
+        );
+      }
+    }
+  });
+
+  test("tables created by later migrations are not exposed to browser roles", async () => {
+    await db.query("begin");
+    try {
+      await db.query("create table public.future_table (id int)");
+      const { rows } = await db.query<{ grantee: string }>(
+        `select grantee from information_schema.role_table_grants
+         where table_name = 'future_table' and grantee in ('anon', 'authenticated')`,
+      );
+      assert.deepEqual(rows, []);
+    } finally {
+      await db.query("rollback");
+    }
+  });
+
+  test("the service role keeps access", async () => {
+    assert.equal(await attemptAs("service_role", "select * from public.customers limit 1"), null);
+  });
+});
+
+describe("tenant composite keys", () => {
+  test("tenant-owned parent tables expose unique (business_id, id)", async () => {
+    for (const table of [
+      "services",
+      "customers",
+      "conversations",
+      "leads",
+      "whatsapp_channels",
+      "automation_rules",
+    ]) {
+      const { rowCount } = await db.query(
+        `select 1 from pg_constraint where conname = $1 and contype = 'u'`,
+        [`${table}_business_id_id_key`],
+      );
+      assert.equal(rowCount, 1, `${table} lacks unique (business_id, id)`);
+    }
+  });
+
+  test("a composite foreign key rejects cross-tenant references", async () => {
+    await db.query("begin");
+    try {
+      const { rows: businesses } = await db.query<{ id: string }>(
+        `insert into public.businesses (name, slug) values ('A', 'tenant-a'), ('B', 'tenant-b')
+         returning id`,
+      );
+      const [a, b] = businesses.map((row) => row.id);
+      const { rows: customers } = await db.query<{ id: string }>(
+        `insert into public.customers (business_id, phone) values ($1, '263770000001') returning id`,
+        [b],
+      );
+      await db.query(
+        `create table public.composite_fk_probe (
+           business_id uuid not null,
+           customer_id uuid not null,
+           foreign key (business_id, customer_id) references public.customers (business_id, id)
+         )`,
+      );
+      await db.query("savepoint same_tenant");
+      await db.query(`insert into public.composite_fk_probe values ($1, $2)`, [b, customers[0].id]);
+      await db.query("savepoint cross_tenant");
+      await assert.rejects(
+        db.query(`insert into public.composite_fk_probe values ($1, $2)`, [a, customers[0].id]),
+        (error: { code?: string }) => error.code === "23503",
+      );
+    } finally {
+      await db.query("rollback");
+    }
+  });
+});
+
+test("migration folder is the single source of truth", () => {
+  assert.ok(migrationFiles().length > 0);
+  assert.match(migrationsDir, /supabase[/\\]migrations$/);
+});

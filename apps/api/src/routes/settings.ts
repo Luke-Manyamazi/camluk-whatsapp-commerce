@@ -69,10 +69,7 @@ router.patch("/", requireAuth, async (req: AuthenticatedRequest, res) => {
       return;
     }
 
-    const settings = await updateBusinessSettings(
-      req.auth!.businessId,
-      input,
-    );
+    const settings = await updateBusinessSettings(req.auth!.businessId, input);
 
     res.json({ settings });
   } catch (error) {

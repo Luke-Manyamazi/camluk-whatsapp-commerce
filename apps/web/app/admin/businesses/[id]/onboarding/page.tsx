@@ -115,13 +115,10 @@ export default function BusinessOnboardingPage() {
     try {
       setSaving(key);
       setError("");
-      const result = await apiFetch<{ onboarding: Onboarding }>(
-        `/api/platform/onboarding/${id}`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({ [key]: true }),
-        },
-      );
+      const result = await apiFetch<{ onboarding: Onboarding }>(`/api/platform/onboarding/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ [key]: true }),
+      });
       setOnboarding(result.onboarding);
       await refresh();
     } catch (err) {
@@ -132,7 +129,9 @@ export default function BusinessOnboardingPage() {
   }
 
   if (loading) {
-    return <main className="min-h-screen bg-slate-950 p-8 text-slate-400">Loading onboarding...</main>;
+    return (
+      <main className="min-h-screen bg-slate-950 p-8 text-slate-400">Loading onboarding...</main>
+    );
   }
 
   if (!onboarding || !readiness) {
@@ -258,7 +257,11 @@ export default function BusinessOnboardingPage() {
 
                 <div className="flex shrink-0 gap-2">
                   <Link
-                    href={step.key === "whatsapp_completed" || step.key === "automation_completed" ? configHref : businessHref}
+                    href={
+                      step.key === "whatsapp_completed" || step.key === "automation_completed"
+                        ? configHref
+                        : businessHref
+                    }
                     className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800"
                   >
                     {step.complete ? "View" : "Open"} →

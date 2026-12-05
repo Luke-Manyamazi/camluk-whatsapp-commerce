@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Sidebar from "../../components/Sidebar";
 import { apiFetch } from "@/lib/api";
+import { errorMessage } from "@/lib/query";
 
 type Service = {
   id: string;
@@ -22,75 +24,43 @@ type ServiceResponse = {
 };
 
 function formatCategory(category: string) {
-  return category
-    .replace(/-/g, " ")
-    .replace(/\b\w/g, (letter) =>
-      letter.toUpperCase()
-    );
+  return category.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export default function ServicesPage() {
-  const [services, setServices] = useState<Service[]>(
-    []
-  );
+  const queryClient = useQueryClient();
+  const queryKey = ["services", "list"];
+  const query = useQuery({
+    queryKey,
+    queryFn: async () => (await apiFetch<ServicesResponse>("/api/services")).services ?? [],
+  });
+  const services = query.data ?? [];
+  const loading = query.isPending;
+  const error = query.error
+    ? errorMessage(query.error, "Unable to load services. Please try again.")
+    : "";
+  const loadServices = () => query.refetch();
+  const setServices = (update: (items: Service[]) => Service[]) =>
+    queryClient.setQueryData<Service[]>(queryKey, (items) => update(items ?? []));
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const [showAddForm, setShowAddForm] =
-    useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
 
   const [saving, setSaving] = useState(false);
-  const [deletingId, setDeletingId] =
-    useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [formError, setFormError] = useState("");
-  const [actionError, setActionError] =
-    useState("");
-  const [successMessage, setSuccessMessage] =
-    useState("");
+  const [actionError, setActionError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
-  const [description, setDescription] =
-    useState("");
+  const [description, setDescription] = useState("");
 
-  async function loadServices() {
-    try {
-      setLoading(true);
-      setError("");
-
-      const data = await apiFetch<ServicesResponse>(
-        "/api/services"
-      );
-
-      setServices(data.services ?? []);
-    } catch (error) {
-      console.error(error);
-
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Unable to load services. Please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadServices();
-  }, []);
-
-  async function handleAddService(
-    event: FormEvent<HTMLFormElement>
-  ) {
+  async function handleAddService(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!name.trim() || !category.trim()) {
-      setFormError(
-        "Name and category are required."
-      );
+      setFormError("Name and category are required.");
 
       return;
     }
@@ -101,48 +71,35 @@ export default function ServicesPage() {
       setActionError("");
       setSuccessMessage("");
 
-      const data = await apiFetch<ServiceResponse>(
-        "/api/services",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            name: name.trim(),
-            category: category.trim(),
-            description: description.trim(),
-            active: true
-          })
-        }
-      );
+      const data = await apiFetch<ServiceResponse>("/api/services", {
+        method: "POST",
+        body: JSON.stringify({
+          name: name.trim(),
+          category: category.trim(),
+          description: description.trim(),
+          active: true,
+        }),
+      });
 
       setName("");
       setCategory("");
       setDescription("");
       setShowAddForm(false);
 
-      setSuccessMessage(
-        `"${data.service.name}" was created successfully.`
-      );
+      setSuccessMessage(`"${data.service.name}" was created successfully.`);
 
       await loadServices();
     } catch (error) {
       console.error(error);
 
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : "Failed to create service."
-      );
+      setFormError(error instanceof Error ? error.message : "Failed to create service.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleDeleteService(
-    service: Service
-  ) {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${service.name}"?`
-    );
+  async function handleDeleteService(service: Service) {
+    const confirmed = window.confirm(`Are you sure you want to delete "${service.name}"?`);
 
     if (!confirmed) {
       return;
@@ -153,42 +110,25 @@ export default function ServicesPage() {
       setActionError("");
       setSuccessMessage("");
 
-      await apiFetch(
-        `/api/services/${service.id}`,
-        {
-          method: "DELETE"
-        }
-      );
+      await apiFetch(`/api/services/${service.id}`, {
+        method: "DELETE",
+      });
 
-      setServices((current) =>
-        current.filter(
-          (item) => item.id !== service.id
-        )
-      );
+      setServices((current) => current.filter((item) => item.id !== service.id));
 
-      setSuccessMessage(
-        `"${service.name}" was deleted successfully.`
-      );
+      setSuccessMessage(`"${service.name}" was deleted successfully.`);
     } catch (error) {
       console.error(error);
 
-      setActionError(
-        error instanceof Error
-          ? error.message
-          : "Failed to delete service."
-      );
+      setActionError(error instanceof Error ? error.message : "Failed to delete service.");
     } finally {
       setDeletingId(null);
     }
   }
 
-  const activeServices = services.filter(
-    (service) => service.active
-  ).length;
+  const activeServices = services.filter((service) => service.active).length;
 
-  const inactiveServices = services.filter(
-    (service) => !service.active
-  ).length;
+  const inactiveServices = services.filter((service) => !service.active).length;
 
   return (
     <main className="min-h-screen bg-slate-950 text-white">
@@ -199,30 +139,23 @@ export default function ServicesPage() {
           <header className="border-b border-slate-800 px-6 py-5 md:px-10">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h1 className="text-2xl font-bold">
-                  Services
-                </h1>
+                <h1 className="text-2xl font-bold">Services</h1>
 
                 <p className="mt-1 text-sm text-slate-400">
-                  Manage the services offered by your
-                  business.
+                  Manage the services offered by your business.
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={() => {
-                  setShowAddForm(
-                    (current) => !current
-                  );
+                  setShowAddForm((current) => !current);
                   setFormError("");
                   setActionError("");
                 }}
                 className="rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-slate-950 transition hover:bg-slate-200"
               >
-                {showAddForm
-                  ? "Cancel"
-                  : "+ Add Service"}
+                {showAddForm ? "Cancel" : "+ Add Service"}
               </button>
             </div>
           </header>
@@ -234,9 +167,7 @@ export default function ServicesPage() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setActionError("")
-                  }
+                  onClick={() => setActionError("")}
                   className="text-red-300 transition hover:text-white"
                   aria-label="Dismiss error"
                 >
@@ -251,9 +182,7 @@ export default function ServicesPage() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setSuccessMessage("")
-                  }
+                  onClick={() => setSuccessMessage("")}
                   className="text-green-300 transition hover:text-white"
                   aria-label="Dismiss success message"
                 >
@@ -265,9 +194,7 @@ export default function ServicesPage() {
             {showAddForm && (
               <div className="mb-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
                 <div className="mb-6">
-                  <h2 className="text-lg font-semibold">
-                    Add Service
-                  </h2>
+                  <h2 className="text-lg font-semibold">Add Service</h2>
 
                   <p className="mt-1 text-sm text-slate-400">
                     Add a service to your business catalogue.
@@ -280,10 +207,7 @@ export default function ServicesPage() {
                   </div>
                 )}
 
-                <form
-                  onSubmit={handleAddService}
-                  className="space-y-5"
-                >
+                <form onSubmit={handleAddService} className="space-y-5">
                   <div>
                     <label
                       htmlFor="service-name"
@@ -296,11 +220,7 @@ export default function ServicesPage() {
                       id="service-name"
                       type="text"
                       value={name}
-                      onChange={(event) =>
-                        setName(
-                          event.target.value
-                        )
-                      }
+                      onChange={(event) => setName(event.target.value)}
                       placeholder="e.g. IT Support"
                       disabled={saving}
                       className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
@@ -319,11 +239,7 @@ export default function ServicesPage() {
                       id="service-category"
                       type="text"
                       value={category}
-                      onChange={(event) =>
-                        setCategory(
-                          event.target.value
-                        )
-                      }
+                      onChange={(event) => setCategory(event.target.value)}
                       placeholder="e.g. it-support"
                       disabled={saving}
                       className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
@@ -341,11 +257,7 @@ export default function ServicesPage() {
                     <textarea
                       id="service-description"
                       value={description}
-                      onChange={(event) =>
-                        setDescription(
-                          event.target.value
-                        )
-                      }
+                      onChange={(event) => setDescription(event.target.value)}
                       placeholder="Describe what this service provides..."
                       rows={4}
                       disabled={saving}
@@ -371,9 +283,7 @@ export default function ServicesPage() {
                       disabled={saving}
                       className="rounded-lg bg-white px-5 py-2.5 text-sm font-medium text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {saving
-                        ? "Saving..."
-                        : "Create Service"}
+                      {saving ? "Saving..." : "Create Service"}
                     </button>
                   </div>
                 </form>
@@ -381,58 +291,39 @@ export default function ServicesPage() {
             )}
 
             <div className="mb-8">
-              <h2 className="text-lg font-semibold">
-                Service catalogue
-              </h2>
+              <h2 className="text-lg font-semibold">Service catalogue</h2>
 
               <p className="mt-1 text-sm text-slate-400">
-                These services can be used by your
-                WhatsApp automation and sales workflows.
+                These services can be used by your WhatsApp automation and sales workflows.
               </p>
             </div>
 
             <div className="mb-8 grid gap-4 sm:grid-cols-3">
               <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-                <p className="text-sm text-slate-400">
-                  Total Services
-                </p>
+                <p className="text-sm text-slate-400">Total Services</p>
 
-                <p className="mt-3 text-3xl font-bold">
-                  {services.length}
-                </p>
+                <p className="mt-3 text-3xl font-bold">{services.length}</p>
               </div>
 
               <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-                <p className="text-sm text-slate-400">
-                  Active
-                </p>
+                <p className="text-sm text-slate-400">Active</p>
 
-                <p className="mt-3 text-3xl font-bold text-green-400">
-                  {activeServices}
-                </p>
+                <p className="mt-3 text-3xl font-bold text-green-400">{activeServices}</p>
               </div>
 
               <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-                <p className="text-sm text-slate-400">
-                  Inactive
-                </p>
+                <p className="text-sm text-slate-400">Inactive</p>
 
-                <p className="mt-3 text-3xl font-bold text-slate-500">
-                  {inactiveServices}
-                </p>
+                <p className="mt-3 text-3xl font-bold text-slate-500">{inactiveServices}</p>
               </div>
             </div>
 
             <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
               {loading ? (
-                <div className="p-8 text-center text-sm text-slate-400">
-                  Loading services...
-                </div>
+                <div className="p-8 text-center text-sm text-slate-400">Loading services...</div>
               ) : error ? (
                 <div className="p-8 text-center">
-                  <p className="text-sm text-red-400">
-                    {error}
-                  </p>
+                  <p className="text-sm text-red-400">{error}</p>
 
                   <button
                     type="button"
@@ -444,15 +335,11 @@ export default function ServicesPage() {
                 </div>
               ) : services.length === 0 ? (
                 <div className="p-8 text-center">
-                  <p className="text-sm text-slate-400">
-                    No services found.
-                  </p>
+                  <p className="text-sm text-slate-400">No services found.</p>
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setShowAddForm(true)
-                    }
+                    onClick={() => setShowAddForm(true)}
                     className="mt-4 rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-950 transition hover:bg-slate-200"
                   >
                     Add your first service
@@ -492,23 +379,18 @@ export default function ServicesPage() {
                           className="border-b border-slate-800 last:border-0 hover:bg-slate-800/30"
                         >
                           <td className="px-6 py-4">
-                            <p className="font-medium text-white">
-                              {service.name}
-                            </p>
+                            <p className="font-medium text-white">{service.name}</p>
                           </td>
 
                           <td className="px-6 py-4">
                             <span className="rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-400">
-                              {formatCategory(
-                                service.category
-                              )}
+                              {formatCategory(service.category)}
                             </span>
                           </td>
 
                           <td className="max-w-md px-6 py-4">
                             <p className="text-sm text-slate-400">
-                              {service.description ||
-                                "No description"}
+                              {service.description || "No description"}
                             </p>
                           </td>
 
@@ -535,21 +417,11 @@ export default function ServicesPage() {
 
                               <button
                                 type="button"
-                                onClick={() =>
-                                  handleDeleteService(
-                                    service
-                                  )
-                                }
-                                disabled={
-                                  deletingId ===
-                                  service.id
-                                }
+                                onClick={() => handleDeleteService(service)}
+                                disabled={deletingId === service.id}
                                 className="inline-flex rounded-lg border border-red-500/30 px-3 py-2 text-xs font-medium text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
                               >
-                                {deletingId ===
-                                service.id
-                                  ? "Deleting..."
-                                  : "Delete"}
+                                {deletingId === service.id ? "Deleting..." : "Delete"}
                               </button>
                             </div>
                           </td>

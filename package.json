@@ -13,12 +13,15 @@
     "build": "npm install --include=dev && npm run build --workspace=web",
     "start": "npm start --workspace=web",
     "lint": "npm run lint --workspaces",
-    "test": "npm run test --workspaces"
+    "test": "npm run test --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check \"apps/api/{src,test}/**/*.ts\" \"apps/web/{app,components,lib}/**/*.{ts,tsx}\" \"packages/shared/src/**/*.ts\""
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "devDependencies": {
+    "prettier": "^3.10.2",
     "supabase": "2.117.0"
   }
 }

@@ -5,8 +5,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  "https://camluk-whatsapp-commerce-web.onrender.com"
+  process.env.NEXT_PUBLIC_SITE_URL || "https://camluk-whatsapp-commerce-web.onrender.com"
 ).replace(/\/$/, "");
 
 export default function ForgotPasswordPage() {
@@ -64,7 +63,8 @@ export default function ForgotPasswordPage() {
 
           {sent && (
             <div className="rounded-lg border border-emerald-900 bg-emerald-950/50 px-4 py-3 text-sm text-emerald-300">
-              If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.
+              If an account exists for that email, a password reset link has been sent. Check your
+              inbox and spam folder.
             </div>
           )}
 
@@ -84,7 +84,10 @@ export default function ForgotPasswordPage() {
         </form>
 
         <div className="mt-5 text-center">
-          <Link href="/login" className="text-sm text-slate-400 underline-offset-4 hover:text-white hover:underline">
+          <Link
+            href="/login"
+            className="text-sm text-slate-400 underline-offset-4 hover:text-white hover:underline"
+          >
             Back to sign in
           </Link>
         </div>
