@@ -2,6 +2,8 @@
 
 WhatsApp-first business automation platform for Camluk Technologies.
 
+> **In progress: Camluk AI Business Engine.** This repository is evolving into a multi-tenant AI business engine with controlled autonomy. The architecture proposal, repository audit and milestone plan are in [`docs/ai-engine/`](docs/ai-engine/README.md). The existing WhatsApp and CRM functionality below is unchanged.
+
 ## What it does
 
 - WhatsApp inbox for customer conversations
@@ -35,16 +37,16 @@ Next.js Dashboard
 ## Repository
 
 ```text
-apps/web      Next.js dashboard
-apps/api      Express + TypeScript API
-packages/shared shared types/utilities
-database/     database documentation/migrations
-supabase/     Supabase project migrations
+apps/web         Next.js dashboard
+apps/api         Express + TypeScript API (tests in src/**/*.test.ts and test/)
+packages/shared  shared types/utilities
+supabase/        migrations (single source of truth), seed and local config
+docs/            architecture, AI engine plan, security, engineering standards
 ```
 
 ## Local development
 
-Requirements: Node.js 20+ and npm.
+Requirements: Node.js 22 LTS (see `.node-version`) and npm.
 
 ```bash
 npm ci
@@ -96,18 +98,39 @@ For a real SaaS deployment, WhatsApp phone-number configuration should eventuall
 
 ## Database
 
-Apply the Supabase migrations in `supabase/migrations` in order. The schema includes business memberships, customers, conversations, messages, leads, automation rules/logs, settings, customer tags and WhatsApp message metadata.
+All schema changes live in **`supabase/migrations/`**, the only migration source. Apply them in order (`supabase db push` or `supabase db reset` locally). `supabase/seed.sql` seeds the Camluk business and services for local development.
+
+Every table has Row Level Security enabled, and the browser roles (`anon`, `authenticated`) have no table privileges. The dashboard uses Supabase only for sign-in; all data access goes through the API's service-role client.
+
+Platform administrators are bootstrapped per environment (not in migrations):
+
+```sql
+insert into public.platform_admins (user_id, role)
+select id, 'super_admin' from auth.users where lower(email) = '<admin email>'
+on conflict (user_id) do nothing;
+```
+
+## Testing
+
+```bash
+npm run format:check                        # Prettier
+npm run test --workspace=@camluk/api         # unit + static migration checks (no secrets needed)
+npm run typecheck --workspace=@camluk/api    # API and test sources
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres \
+  npm run test:db --workspace=@camluk/api    # migrations, RLS, grants, tenant keys
+npm run lint --workspace=web
+```
+
+`test:db` creates a throwaway database, applies a small Supabase role/auth shim and every migration, and checks the security guarantees.
 
 ## Production checks
 
-CI runs on pushes to `main` and `feature/camluk-dashboard`, and on pull requests to `main`.
+CI (`.github/workflows/ci.yml`) runs on every pull request and on pushes to `main` and `feature/ai-business-engine-foundation`:
 
-CI currently validates:
-
-1. npm dependency installation
-2. API TypeScript build
-3. web lint
-4. web production build
+1. Formatting, API build and typecheck, unit and static tests
+2. Web lint and production build
+3. `npm audit --audit-level=high`
+4. Database job: Postgres 17, all migrations from scratch, RLS / grants / tenant-isolation tests
 
 Before production launch, verify:
 

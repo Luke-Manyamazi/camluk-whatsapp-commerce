@@ -8,7 +8,7 @@ const navigation = [
   { label: "Customers", href: "/customers" },
   { label: "Services", href: "/services" },
   { label: "Automation", href: "/automation" },
-  { label: "Settings", href: "/settings" }
+  { label: "Settings", href: "/settings" },
 ];
 
 export default function Sidebar() {

@@ -13,10 +13,8 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const [checking, setChecking] = useState(!isPublicPath);
 
   useEffect(() => {
-    if (PUBLIC_PATHS.has(pathname)) {
-      setChecking(false);
-      return;
-    }
+    // Public pages render immediately (see the render branch below), so no state change is needed here.
+    if (PUBLIC_PATHS.has(pathname)) return;
 
     let active = true;
 

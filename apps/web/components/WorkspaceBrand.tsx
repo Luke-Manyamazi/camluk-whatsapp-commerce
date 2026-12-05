@@ -29,10 +29,8 @@ export default function WorkspaceBrand() {
         const activeBusinessId = window.localStorage.getItem("camluk.activeBusinessId");
         const activeBusiness =
           data.businesses?.find(
-            (business) =>
-              business.id === activeBusinessId && business.status === "active"
-          ) ??
-          data.businesses?.find((business) => business.status === "active");
+            (business) => business.id === activeBusinessId && business.status === "active",
+          ) ?? data.businesses?.find((business) => business.status === "active");
 
         if (activeBusiness?.name) setBusinessName(activeBusiness.name);
       } catch {
