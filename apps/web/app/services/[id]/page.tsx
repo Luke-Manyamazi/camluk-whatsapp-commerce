@@ -17,45 +17,33 @@ type ServiceResponse = {
   service: Service;
 };
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:4000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
-export default function ServiceDetailPage({
-  params
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default function ServiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
 
-  const [service, setService] =
-    useState<Service | null>(null);
+  const [service, setService] = useState<Service | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
-  const [description, setDescription] =
-    useState("");
+  const [description, setDescription] = useState("");
   const [active, setActive] = useState(true);
 
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const [formError, setFormError] = useState("");
-  const [successMessage, setSuccessMessage] =
-    useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   async function loadService() {
     try {
       setLoading(true);
       setError("");
 
-      const data =
-        await apiFetch<ServiceResponse>(
-          `/api/services/${id}`
-        );
+      const data = await apiFetch<ServiceResponse>(`/api/services/${id}`);
 
       const loadedService = data.service;
 
@@ -63,18 +51,12 @@ export default function ServiceDetailPage({
 
       setName(loadedService.name);
       setCategory(loadedService.category);
-      setDescription(
-        loadedService.description ?? ""
-      );
+      setDescription(loadedService.description ?? "");
       setActive(loadedService.active);
     } catch (error) {
       console.error(error);
 
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Unable to load service."
-      );
+      setError(error instanceof Error ? error.message : "Unable to load service.");
     } finally {
       setLoading(false);
     }
@@ -84,15 +66,11 @@ export default function ServiceDetailPage({
     loadService();
   }, [id]);
 
-  async function handleUpdate(
-    event: React.FormEvent<HTMLFormElement>
-  ) {
+  async function handleUpdate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!name.trim() || !category.trim()) {
-      setFormError(
-        "Name and category are required."
-      );
+      setFormError("Name and category are required.");
 
       return;
     }
@@ -102,49 +80,35 @@ export default function ServiceDetailPage({
       setFormError("");
       setSuccessMessage("");
 
-      const data =
-        await apiFetch<ServiceResponse>(
-          `/api/services/${id}`,
-          {
-            method: "PATCH",
-            body: JSON.stringify({
-              name: name.trim(),
-              category: category.trim(),
-              description: description.trim(),
-              active
-            })
-          }
-        );
+      const data = await apiFetch<ServiceResponse>(`/api/services/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: name.trim(),
+          category: category.trim(),
+          description: description.trim(),
+          active,
+        }),
+      });
 
       setService(data.service);
 
       setName(data.service.name);
       setCategory(data.service.category);
-      setDescription(
-        data.service.description ?? ""
-      );
+      setDescription(data.service.description ?? "");
       setActive(data.service.active);
 
-      setSuccessMessage(
-        "Service updated successfully."
-      );
+      setSuccessMessage("Service updated successfully.");
     } catch (error) {
       console.error(error);
 
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : "Failed to update service."
-      );
+      setFormError(error instanceof Error ? error.message : "Failed to update service.");
     } finally {
       setSaving(false);
     }
   }
 
   async function handleDelete() {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${service?.name}"?`
-    );
+    const confirmed = window.confirm(`Are you sure you want to delete "${service?.name}"?`);
 
     if (!confirmed) {
       return;
@@ -154,22 +118,15 @@ export default function ServiceDetailPage({
       setDeleting(true);
       setFormError("");
 
-      await apiFetch(
-        `/api/services/${id}`,
-        {
-          method: "DELETE"
-        }
-      );
+      await apiFetch(`/api/services/${id}`, {
+        method: "DELETE",
+      });
 
       window.location.href = "/services";
     } catch (error) {
       console.error(error);
 
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : "Failed to delete service."
-      );
+      setFormError(error instanceof Error ? error.message : "Failed to delete service.");
 
       setDeleting(false);
     }
@@ -192,15 +149,10 @@ export default function ServiceDetailPage({
                 </Link>
 
                 <h1 className="mt-2 text-2xl font-bold">
-                  {loading
-                    ? "Service"
-                    : service?.name ||
-                      "Service"}
+                  {loading ? "Service" : service?.name || "Service"}
                 </h1>
 
-                <p className="mt-1 text-sm text-slate-400">
-                  View and manage this service.
-                </p>
+                <p className="mt-1 text-sm text-slate-400">View and manage this service.</p>
               </div>
             </div>
           </header>
@@ -208,15 +160,11 @@ export default function ServiceDetailPage({
           <div className="p-6 md:p-10">
             {loading ? (
               <div className="rounded-xl border border-slate-800 bg-slate-900 p-10 text-center">
-                <p className="text-sm text-slate-400">
-                  Loading service...
-                </p>
+                <p className="text-sm text-slate-400">Loading service...</p>
               </div>
             ) : error ? (
               <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-6">
-                <p className="text-sm text-red-400">
-                  {error}
-                </p>
+                <p className="text-sm text-red-400">{error}</p>
 
                 <button
                   type="button"
@@ -228,22 +176,17 @@ export default function ServiceDetailPage({
               </div>
             ) : !service ? (
               <div className="rounded-xl border border-slate-800 bg-slate-900 p-10 text-center">
-                <p className="text-sm text-slate-400">
-                  Service not found.
-                </p>
+                <p className="text-sm text-slate-400">Service not found.</p>
               </div>
             ) : (
               <div className="max-w-3xl">
                 <div className="rounded-xl border border-slate-800 bg-slate-900 p-6 md:p-8">
                   <div className="mb-8 flex items-start justify-between gap-4">
                     <div>
-                      <h2 className="text-lg font-semibold">
-                        Service Details
-                      </h2>
+                      <h2 className="text-lg font-semibold">Service Details</h2>
 
                       <p className="mt-1 text-sm text-slate-400">
-                        Update the service information
-                        below.
+                        Update the service information below.
                       </p>
                     </div>
 
@@ -270,10 +213,7 @@ export default function ServiceDetailPage({
                     </div>
                   )}
 
-                  <form
-                    onSubmit={handleUpdate}
-                    className="space-y-6"
-                  >
+                  <form onSubmit={handleUpdate} className="space-y-6">
                     <div>
                       <label
                         htmlFor="service-name"
@@ -286,11 +226,7 @@ export default function ServiceDetailPage({
                         id="service-name"
                         type="text"
                         value={name}
-                        onChange={(event) =>
-                          setName(
-                            event.target.value
-                          )
-                        }
+                        onChange={(event) => setName(event.target.value)}
                         className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none transition focus:border-slate-500"
                       />
                     </div>
@@ -307,11 +243,7 @@ export default function ServiceDetailPage({
                         id="service-category"
                         type="text"
                         value={category}
-                        onChange={(event) =>
-                          setCategory(
-                            event.target.value
-                          )
-                        }
+                        onChange={(event) => setCategory(event.target.value)}
                         className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none transition focus:border-slate-500"
                       />
                     </div>
@@ -327,11 +259,7 @@ export default function ServiceDetailPage({
                       <textarea
                         id="service-description"
                         value={description}
-                        onChange={(event) =>
-                          setDescription(
-                            event.target.value
-                          )
-                        }
+                        onChange={(event) => setDescription(event.target.value)}
                         rows={5}
                         className="w-full resize-none rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none transition focus:border-slate-500"
                       />
@@ -342,23 +270,15 @@ export default function ServiceDetailPage({
                         <input
                           type="checkbox"
                           checked={active}
-                          onChange={(event) =>
-                            setActive(
-                              event.target.checked
-                            )
-                          }
+                          onChange={(event) => setActive(event.target.checked)}
                           className="h-4 w-4 rounded border-slate-700 bg-slate-950"
                         />
 
                         <div>
-                          <p className="text-sm font-medium text-white">
-                            Active service
-                          </p>
+                          <p className="text-sm font-medium text-white">Active service</p>
 
                           <p className="text-xs text-slate-500">
-                            Active services can be used
-                            by automation and sales
-                            workflows.
+                            Active services can be used by automation and sales workflows.
                           </p>
                         </div>
                       </label>
@@ -368,14 +288,10 @@ export default function ServiceDetailPage({
                       <button
                         type="button"
                         onClick={handleDelete}
-                        disabled={
-                          deleting || saving
-                        }
+                        disabled={deleting || saving}
                         className="rounded-lg border border-red-500/30 px-4 py-2.5 text-sm font-medium text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {deleting
-                          ? "Deleting..."
-                          : "Delete Service"}
+                        {deleting ? "Deleting..." : "Delete Service"}
                       </button>
 
                       <div className="flex gap-3">
@@ -388,14 +304,10 @@ export default function ServiceDetailPage({
 
                         <button
                           type="submit"
-                          disabled={
-                            saving || deleting
-                          }
+                          disabled={saving || deleting}
                           className="rounded-lg bg-white px-5 py-2.5 text-sm font-medium text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          {saving
-                            ? "Saving..."
-                            : "Save Changes"}
+                          {saving ? "Saving..." : "Save Changes"}
                         </button>
                       </div>
                     </div>

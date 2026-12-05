@@ -25,9 +25,11 @@ export default function BusinessSwitcher() {
         if (!mounted) return;
         const active = getActiveBusinessId();
         const firstActive = available.find((business) => business.status === "active");
-        const selected = available.some((business) => business.id === active && business.status === "active")
+        const selected = available.some(
+          (business) => business.id === active && business.status === "active",
+        )
           ? active
-          : firstActive?.id ?? null;
+          : (firstActive?.id ?? null);
         setBusinesses(available);
         setActiveId(selected);
         if (selected && selected !== active) setActiveBusinessId(selected);
@@ -70,11 +72,13 @@ export default function BusinessSwitcher() {
           onChange={(event) => handleChange(event.target.value)}
           className="rounded-md border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-white outline-none focus:border-slate-500"
         >
-          {businesses.filter((business) => business.status === "active").map((business) => (
-            <option key={business.id} value={business.id}>
-              {business.name}
-            </option>
-          ))}
+          {businesses
+            .filter((business) => business.status === "active")
+            .map((business) => (
+              <option key={business.id} value={business.id}>
+                {business.name}
+              </option>
+            ))}
         </select>
       </div>
     </div>

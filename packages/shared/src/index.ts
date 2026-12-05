@@ -1,8 +1,5 @@
 export type ServiceCategory =
-  | "web-development"
-  | "business-software"
-  | "ai-automation"
-  | "cloud-deployment";
+  "web-development" | "business-software" | "ai-automation" | "cloud-deployment";
 
 export interface Service {
   id: string;

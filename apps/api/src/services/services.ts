@@ -26,15 +26,13 @@ export interface UpdateServiceInput {
   active?: boolean;
 }
 
-export async function getServices(
-  businessId: string
-): Promise<Service[]> {
+export async function getServices(businessId: string): Promise<Service[]> {
   const { data, error } = await supabase
     .from("services")
     .select("*")
     .eq("business_id", businessId)
     .order("created_at", {
-      ascending: false
+      ascending: false,
     });
 
   if (error) {
@@ -44,10 +42,7 @@ export async function getServices(
   return data ?? [];
 }
 
-export async function getServiceById(
-  id: string,
-  businessId: string
-): Promise<Service | null> {
+export async function getServiceById(id: string, businessId: string): Promise<Service | null> {
   const { data, error } = await supabase
     .from("services")
     .select("*")
@@ -62,9 +57,7 @@ export async function getServiceById(
   return data;
 }
 
-export async function createService(
-  input: CreateServiceInput
-): Promise<Service> {
+export async function createService(input: CreateServiceInput): Promise<Service> {
   const { data, error } = await supabase
     .from("services")
     .insert({
@@ -72,7 +65,7 @@ export async function createService(
       name: input.name,
       category: input.category,
       description: input.description ?? null,
-      active: input.active ?? true
+      active: input.active ?? true,
     })
     .select("*")
     .single();
@@ -87,13 +80,13 @@ export async function createService(
 export async function updateService(
   id: string,
   businessId: string,
-  input: UpdateServiceInput
+  input: UpdateServiceInput,
 ): Promise<Service | null> {
   const { data, error } = await supabase
     .from("services")
     .update({
       ...input,
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
     })
     .eq("id", id)
     .eq("business_id", businessId)
@@ -107,10 +100,7 @@ export async function updateService(
   return data;
 }
 
-export async function deleteService(
-  id: string,
-  businessId: string
-): Promise<Service | null> {
+export async function deleteService(id: string, businessId: string): Promise<Service | null> {
   const { data, error } = await supabase
     .from("services")
     .delete()

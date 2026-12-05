@@ -18,7 +18,9 @@ export interface BusinessSettings {
   updated_at: string;
 }
 
-export type UpdateBusinessSettingsInput = Partial<Omit<BusinessSettings, "business_id" | "created_at" | "updated_at">>;
+export type UpdateBusinessSettingsInput = Partial<
+  Omit<BusinessSettings, "business_id" | "created_at" | "updated_at">
+>;
 
 const defaultSettings = {
   automation_enabled: true,
@@ -33,9 +35,7 @@ const defaultSettings = {
   business_hours: {},
 };
 
-export async function getBusinessSettings(
-  businessId: string,
-): Promise<BusinessSettings> {
+export async function getBusinessSettings(businessId: string): Promise<BusinessSettings> {
   const { data, error } = await supabase
     .from("business_settings")
     .select("*")

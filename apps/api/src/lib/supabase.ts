@@ -8,12 +8,7 @@ if (!supabaseUrl) {
 }
 
 if (!supabaseServiceRoleKey) {
-  throw new Error(
-    "SUPABASE_SERVICE_ROLE_KEY is not configured"
-  );
+  throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured");
 }
 
-export const supabase = createClient(
-  supabaseUrl,
-  supabaseServiceRoleKey
-);
+export const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);

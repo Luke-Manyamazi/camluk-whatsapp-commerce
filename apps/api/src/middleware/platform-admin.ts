@@ -18,18 +18,25 @@ function getBearerToken(req: AuthenticatedRequest): string | null {
 export async function requirePlatformAdmin(
   req: PlatformAdminRequest,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> {
   try {
     const token = getBearerToken(req);
     if (!token) {
-      res.status(401).json({ error: "Unauthorized", message: "A valid Bearer access token is required." });
+      res
+        .status(401)
+        .json({ error: "Unauthorized", message: "A valid Bearer access token is required." });
       return;
     }
 
-    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser(token);
     if (userError || !user) {
-      res.status(401).json({ error: "Unauthorized", message: "The access token is invalid or expired." });
+      res
+        .status(401)
+        .json({ error: "Unauthorized", message: "The access token is invalid or expired." });
       return;
     }
 
@@ -41,12 +48,16 @@ export async function requirePlatformAdmin(
 
     if (adminError) {
       console.error("Platform admin lookup failed:", adminError);
-      res.status(500).json({ error: "Internal Server Error", message: "Unable to determine platform access." });
+      res
+        .status(500)
+        .json({ error: "Internal Server Error", message: "Unable to determine platform access." });
       return;
     }
 
     if (!admin) {
-      res.status(403).json({ error: "Forbidden", message: "Platform administrator access is required." });
+      res
+        .status(403)
+        .json({ error: "Forbidden", message: "Platform administrator access is required." });
       return;
     }
 
@@ -55,6 +66,9 @@ export async function requirePlatformAdmin(
     next();
   } catch (error) {
     console.error("Platform authentication failed:", error);
-    res.status(500).json({ error: "Internal Server Error", message: "Platform authentication could not be completed." });
+    res.status(500).json({
+      error: "Internal Server Error",
+      message: "Platform authentication could not be completed.",
+    });
   }
 }

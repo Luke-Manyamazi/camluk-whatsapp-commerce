@@ -14,13 +14,17 @@ router.get("/", requireAuth, async (req: AuthenticatedRequest, res) => {
 
     if (error) {
       console.error("Failed to load user businesses:", error);
-      res.status(500).json({ error: "Internal Server Error", message: "Unable to load business memberships." });
+      res
+        .status(500)
+        .json({ error: "Internal Server Error", message: "Unable to load business memberships." });
       return;
     }
 
     const businesses = (memberships ?? [])
       .map((membership) => {
-        const business = Array.isArray(membership.businesses) ? membership.businesses[0] : membership.businesses;
+        const business = Array.isArray(membership.businesses)
+          ? membership.businesses[0]
+          : membership.businesses;
         if (!business) return null;
         return {
           id: business.id,
@@ -36,7 +40,9 @@ router.get("/", requireAuth, async (req: AuthenticatedRequest, res) => {
     res.json({ businesses });
   } catch (error) {
     console.error("Failed to load user businesses:", error);
-    res.status(500).json({ error: "Internal Server Error", message: "Unable to load business memberships." });
+    res
+      .status(500)
+      .json({ error: "Internal Server Error", message: "Unable to load business memberships." });
   }
 });
 

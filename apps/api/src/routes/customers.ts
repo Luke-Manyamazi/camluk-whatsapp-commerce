@@ -33,7 +33,10 @@ router.get("/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
 router.put("/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body ?? {};
-    if (body.tags !== undefined && (!Array.isArray(body.tags) || body.tags.some((tag: unknown) => typeof tag !== "string"))) {
+    if (
+      body.tags !== undefined &&
+      (!Array.isArray(body.tags) || body.tags.some((tag: unknown) => typeof tag !== "string"))
+    ) {
       res.status(400).json({ message: "Tags must be an array of strings." });
       return;
     }
@@ -52,7 +55,12 @@ router.put("/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to update customer.";
     console.error("Failed to update customer:", error);
-    res.status(message.includes("required") || message.includes("No customer") ? 400 : 500).json({ message: message.includes("required") || message.includes("No customer") ? message : "Failed to update customer." });
+    res.status(message.includes("required") || message.includes("No customer") ? 400 : 500).json({
+      message:
+        message.includes("required") || message.includes("No customer")
+          ? message
+          : "Failed to update customer.",
+    });
   }
 });
 
