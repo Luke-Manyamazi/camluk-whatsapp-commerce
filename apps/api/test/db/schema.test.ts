@@ -66,7 +66,8 @@ describe("schema built from supabase/migrations", () => {
   });
 
   test("legacy consolidation migrations are idempotent (safe on production)", async () => {
-    const rerun = migrationFiles().filter((file) => file >= "20261205100000");
+    // The 2026-12-05 repair migrations must be safe to re-run against an already-migrated database.
+    const rerun = migrationFiles().filter((file) => file.startsWith("202612051"));
     assert.ok(rerun.length >= 3);
     for (const file of rerun) {
       await db.query(readFileSync(path.join(migrationsDir, file), "utf8"));

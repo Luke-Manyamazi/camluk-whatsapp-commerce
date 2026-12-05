@@ -86,3 +86,12 @@ export function camlukTables(): string[] {
     .filter((name) => !name.includes("."));
   return [...new Set(names)].sort();
 }
+
+/** Opens an extra connection to a database created by createMigratedDatabase. */
+export async function connectTo(name: string): Promise<pg.Client> {
+  const url = new URL(adminUrl());
+  url.pathname = `/${name}`;
+  const client = new pg.Client({ connectionString: url.toString() });
+  await client.connect();
+  return client;
+}
