@@ -42,14 +42,22 @@ export type WhatsAppChannel = {
   graphApiVersion: string;
   active: boolean;
 };
+/**
+ * Decrypts a stored secret that may be absent. Channels migrated from the earlier
+ * hand-created table can lack credentials; they map to "" and behave as not configured
+ * (placeholder sending, no webhook verification match).
+ */
+export function decryptOptionalWhatsAppSecret(value: string | null | undefined): string {
+  return value ? decryptWhatsAppSecret(value) : "";
+}
 type ChannelRow = {
   id: string;
   business_id: string;
   name: string;
-  whatsapp_business_account_id: string;
-  phone_number_id: string;
-  access_token_encrypted: string;
-  verify_token_encrypted: string;
+  whatsapp_business_account_id: string | null;
+  phone_number_id: string | null;
+  access_token_encrypted: string | null;
+  verify_token_encrypted: string | null;
   graph_api_version: string;
   active: boolean;
 };
@@ -58,10 +66,10 @@ function mapChannel(row: ChannelRow): WhatsAppChannel {
     id: row.id,
     businessId: row.business_id,
     name: row.name,
-    whatsappBusinessAccountId: row.whatsapp_business_account_id,
-    phoneNumberId: row.phone_number_id,
-    accessToken: decryptWhatsAppSecret(row.access_token_encrypted),
-    verifyToken: decryptWhatsAppSecret(row.verify_token_encrypted),
+    whatsappBusinessAccountId: row.whatsapp_business_account_id ?? "",
+    phoneNumberId: row.phone_number_id ?? "",
+    accessToken: decryptOptionalWhatsAppSecret(row.access_token_encrypted),
+    verifyToken: decryptOptionalWhatsAppSecret(row.verify_token_encrypted),
     graphApiVersion: row.graph_api_version,
     active: row.active,
   };

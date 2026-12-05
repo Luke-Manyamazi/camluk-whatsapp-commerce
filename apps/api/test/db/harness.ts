@@ -28,7 +28,10 @@ function adminUrl(): string {
  * Creates a fresh database, applies the Supabase shim and every migration in order,
  * and returns a connected client. Each call gets an isolated database.
  */
-export async function createMigratedDatabase(name: string): Promise<pg.Client> {
+export async function createMigratedDatabase(
+  name: string,
+  options: { recordedThrough?: string; driftFixture?: string } = {},
+): Promise<pg.Client> {
   const admin = new pg.Client({ connectionString: adminUrl() });
   await admin.connect();
   await admin.query(`drop database if exists ${name} with (force)`);
@@ -40,13 +43,26 @@ export async function createMigratedDatabase(name: string): Promise<pg.Client> {
   const client = new pg.Client({ connectionString: url.toString() });
   await client.connect();
   await client.query(readFileSync(path.join(here, "supabase-shim.sql"), "utf8"));
-  for (const file of migrationFiles()) {
+  const apply = async (file: string) => {
     try {
       await client.query(readFileSync(path.join(migrationsDir, file), "utf8"));
     } catch (error) {
+      // Close the connection so a failed migration fails the run instead of hanging it.
+      await client.end().catch(() => undefined);
       throw new Error(`Migration ${file} failed: ${(error as Error).message}`);
     }
+  };
+  const files = migrationFiles();
+  if (options.recordedThrough && options.driftFixture) {
+    // Simulate an environment whose history stops at `recordedThrough` and which then
+    // received hand-applied changes (the drift fixture) before the remaining migrations.
+    const recorded = files.filter((file) => file.slice(0, 14) <= options.recordedThrough!);
+    for (const file of recorded) await apply(file);
+    await client.query(readFileSync(path.join(here, "fixtures", options.driftFixture), "utf8"));
+    for (const file of files.filter((file) => !recorded.includes(file))) await apply(file);
+    return client;
   }
+  for (const file of files) await apply(file);
   return client;
 }
 
@@ -58,11 +74,15 @@ export async function dropDatabase(client: pg.Client, name: string): Promise<voi
   await admin.end();
 }
 
-/** Every ordinary table in the public schema. */
-export async function publicTables(client: pg.Client): Promise<string[]> {
-  const { rows } = await client.query<{ relname: string }>(
-    `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'public' and c.relkind = 'r' order by c.relname`,
-  );
-  return rows.map((row) => row.relname);
+/** Tables created by this application's migrations (other apps may share the schema). */
+export function camlukTables(): string[] {
+  const sql = migrationFiles()
+    .map((file) => readFileSync(path.join(migrationsDir, file), "utf8"))
+    .join("\n")
+    .replace(/--.*$/gm, "")
+    .toLowerCase();
+  const names = [...sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?([a-z0-9_.]+)/g)]
+    .map((match) => match[1].replace(/^public\./, ""))
+    .filter((name) => !name.includes("."));
+  return [...new Set(names)].sort();
 }
