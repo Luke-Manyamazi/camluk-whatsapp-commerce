@@ -4,20 +4,27 @@ on:
   push:
     branches:
       - main
-      - feature/camluk-dashboard
+      - feature/ai-business-engine-foundation
   pull_request:
-    branches:
-      - main
-      - feature/camluk-dashboard
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
-    name: Build, test and security checks
+    name: Format, lint, typecheck, build and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Public placeholders so the web build can prerender. Real values come from
+      # the hosting environment; no secrets are needed in CI.
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+      NEXT_PUBLIC_API_URL: http://localhost:4000
 
     steps:
       - name: Checkout
@@ -26,14 +33,23 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .node-version
           cache: npm
 
       - name: Install dependencies
         run: npm ci
 
+      - name: Check formatting
+        run: npm run format:check
+
       - name: Build API
         run: npm run build --workspace=@camluk/api
+
+      - name: Typecheck API and tests
+        run: npm run typecheck --workspace=@camluk/api
+
+      - name: Run API unit and static tests
+        run: npm run test --workspace=@camluk/api
 
       - name: Lint web
         run: npm run lint --workspace=web
@@ -41,8 +57,40 @@ jobs:
       - name: Build web
         run: npm run build --workspace=web
 
-      - name: Run API tests
-        run: npm run test --workspace=@camluk/api
-
       - name: Dependency security audit
         run: npm audit --audit-level=high
+
+  database:
+    name: Database migrations, RLS and tenant isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run database tests
+        run: npm run test:db --workspace=@camluk/api

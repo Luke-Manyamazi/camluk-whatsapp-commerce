@@ -44,12 +44,10 @@ router.post("/execute", requireAuth, requireManager, async (req: AuthenticatedRe
       return res.status(400).json({ error: "Bad Request", message: "Message is required." });
     const references = await verifyTenantReferences(req.auth!.businessId, req.body ?? {});
     if (!references.ok)
-      return res
-        .status(references.status)
-        .json({
-          error: references.status === 400 ? "Bad Request" : "Not Found",
-          message: references.message,
-        });
+      return res.status(references.status).json({
+        error: references.status === 400 ? "Bad Request" : "Not Found",
+        message: references.message,
+      });
     const { customerId, conversationId, messageId } = references;
     const match = await evaluateAutomationRules(req.auth!.businessId, message);
     if (!match.matched) {
