@@ -7,8 +7,9 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "npm run build --workspace=@camluk/shared && tsc",
-    "test": "node --import tsx --test src/**/*.test.ts",
-    "start": "node dist/server.js"
+    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "start": "node dist/server.js",
+    "test:db": "node --import tsx --test --test-concurrency=1 \"test/db/**/*.test.ts\""
   },
   "dependencies": {
     "@camluk/shared": "0.1.0",
