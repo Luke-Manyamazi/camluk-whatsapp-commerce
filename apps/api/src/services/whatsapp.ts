@@ -231,10 +231,21 @@ export async function processWhatsAppStatusUpdate(
     update.failed_at = timestamp;
     update.delivery_error = status.error ?? "WhatsApp delivery failed.";
   }
+  // Resolve the message within the channel's business before updating it, so a status
+  // callback can only ever touch that tenant's messages.
+  const { data: target, error: lookupError } = await supabase
+    .from("messages")
+    .select("id, conversations!inner(business_id)")
+    .eq("external_message_id", status.messageId)
+    .eq("conversations.business_id", businessId)
+    .maybeSingle();
+  if (lookupError)
+    throw new Error(`Failed to find WhatsApp message for status: ${lookupError.message}`);
+  if (!target) return { updated: false, message: null, businessId };
   const { data, error } = await supabase
     .from("messages")
     .update(update)
-    .eq("external_message_id", status.messageId)
+    .eq("id", target.id)
     .in("delivery_status", allowedPrevious)
     .select("id,conversation_id,delivery_status")
     .maybeSingle();

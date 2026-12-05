@@ -1,3 +1,6 @@
+// NOTE: this router is intentionally not mounted yet (audit finding F4). It will be
+// mounted together with audit logging of membership changes in Milestone 1, so that
+// every platform-level member change is attributable.
 import { Router } from "express";
 import { supabase } from "../lib/supabase.js";
 import { requirePlatformAdmin } from "../middleware/platform-admin.js";

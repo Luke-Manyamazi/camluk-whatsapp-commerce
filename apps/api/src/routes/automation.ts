@@ -11,6 +11,7 @@ import {
 import { evaluateAutomationRules } from "../services/automation-engine.js";
 import { executeAutomationAction } from "../services/automation-actions.js";
 import { supabase } from "../lib/supabase.js";
+import { verifyTenantReferences } from "../services/tenant-references.js";
 const router = Router();
 const validMatchTypes = ["any", "all", "exact", "contains"] as const;
 const validActionTypes = [
@@ -34,11 +35,22 @@ router.post("/test", requireAuth, async (req: AuthenticatedRequest, res) => {
       .json({ error: "Internal Server Error", message: "Failed to evaluate automation rules." });
   }
 });
-router.post("/execute", requireAuth, async (req: AuthenticatedRequest, res) => {
+// Executing automation runs real actions (lead creation, status changes), so it is limited
+// to owners/admins, and every referenced ID must belong to the caller's business.
+router.post("/execute", requireAuth, requireManager, async (req: AuthenticatedRequest, res) => {
   try {
-    const { message, customerId, conversationId, messageId } = req.body;
+    const { message } = req.body ?? {};
     if (typeof message !== "string" || !message.trim())
       return res.status(400).json({ error: "Bad Request", message: "Message is required." });
+    const references = await verifyTenantReferences(req.auth!.businessId, req.body ?? {});
+    if (!references.ok)
+      return res
+        .status(references.status)
+        .json({
+          error: references.status === 400 ? "Bad Request" : "Not Found",
+          message: references.message,
+        });
+    const { customerId, conversationId, messageId } = references;
     const match = await evaluateAutomationRules(req.auth!.businessId, message);
     if (!match.matched) {
       const { error: logError } = await supabase.from("automation_logs").insert({
@@ -160,19 +172,24 @@ router.post("/rules", requireAuth, requireManager, async (req: AuthenticatedRequ
       .json({ error: "Internal Server Error", message: "Failed to create automation rule." });
   }
 });
-router.post("/rules/:id/duplicate", requireAuth, async (req: AuthenticatedRequest, res) => {
-  try {
-    const rule = await duplicateAutomationRule(String(req.params.id), req.auth!.businessId);
-    if (!rule)
-      return res.status(404).json({ error: "Not Found", message: "Automation rule not found." });
-    res.status(201).json({ rule });
-  } catch (error) {
-    console.error("Failed to duplicate automation rule:", error);
-    res
-      .status(500)
-      .json({ error: "Internal Server Error", message: "Failed to duplicate automation rule." });
-  }
-});
+router.post(
+  "/rules/:id/duplicate",
+  requireAuth,
+  requireManager,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const rule = await duplicateAutomationRule(String(req.params.id), req.auth!.businessId);
+      if (!rule)
+        return res.status(404).json({ error: "Not Found", message: "Automation rule not found." });
+      res.status(201).json({ rule });
+    } catch (error) {
+      console.error("Failed to duplicate automation rule:", error);
+      res
+        .status(500)
+        .json({ error: "Internal Server Error", message: "Failed to duplicate automation rule." });
+    }
+  },
+);
 router.patch("/rules/:id", requireAuth, requireManager, async (req: AuthenticatedRequest, res) => {
   try {
     const {

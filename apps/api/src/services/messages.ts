@@ -150,8 +150,10 @@ export async function retryFailedMessage(
 ) {
   const { data: message, error } = await supabase
     .from("messages")
-    .select("id,content,direction,delivery_status")
+    .select("id,content,direction,delivery_status,conversations!inner(business_id)")
     .eq("id", messageId)
+    .eq("conversation_id", conversationId)
+    .eq("conversations.business_id", businessId)
     .maybeSingle();
   if (error) throw new Error(`Failed to load message for retry: ${error.message}`);
   if (!message || message.direction !== "outbound" || message.delivery_status !== "failed")
