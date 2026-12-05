@@ -13,7 +13,7 @@
     "build": "npm install --include=dev && npm run build --workspace=web",
     "start": "npm start --workspace=web",
     "lint": "npm run lint --workspaces",
-    "test": "npm run test --workspaces",
+    "test": "npm run test --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check \"apps/api/src/**/*.ts\" \"apps/web/{app,components,lib}/**/*.{ts,tsx}\" \"packages/shared/src/**/*.ts\""
   },
