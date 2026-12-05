@@ -1,6 +1,6 @@
 # Camluk AI Business Engine — architecture and foundation
 
-**Status:** Proposal for review. No structural code changes have been made yet.
+**Status:** Accepted 2026-12-05 (decisions D1–D9 approved with the recommended defaults). Implementation proceeds milestone by milestone, starting with M0.
 **Branch:** `feature/ai-business-engine-foundation`
 **First tenant:** Camluk Technologies
 
@@ -15,7 +15,9 @@ The engine evolves this repository (Express API, Next.js dashboard, Supabase, Re
 | 5 | [Security & tenant isolation](05-security-and-tenant-isolation.md) | Threat model, isolation layers, policy engine, approvals, n8n security, crawling rules, test plan |
 | 6 | [Implementation sequence](06-implementation-sequence.md) | Milestones M0–M6, **Milestone 1 acceptance criteria**, Phase 7 acceptance test |
 | 7 | [Dependencies, risks & decisions](07-dependencies-risks-and-decisions.md) | Decisions D1–D9, risks, assumptions |
+| 8 | [Business logic & tools](08-business-logic-and-tools.md) | Domain rules, ICP, scoring, packages, cadence, metrics, tool catalogue, external stack |
 | — | [Architecture decision records](adr/) | ADR-0001 onward |
+| — | [Engineering standards](../engineering-standards.md) | Repository-wide code, security, testing and delivery rules |
 
 ## Summary
 

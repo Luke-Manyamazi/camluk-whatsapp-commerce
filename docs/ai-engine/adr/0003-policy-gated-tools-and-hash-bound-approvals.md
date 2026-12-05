@@ -1,6 +1,6 @@
 # ADR-0003: Policy-gated tools and hash-bound approvals
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-05)
 - **Date:** 2026-12-05
 
 ## Context

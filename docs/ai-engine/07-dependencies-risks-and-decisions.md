@@ -1,8 +1,10 @@
 # 7. Dependencies, risks and open decisions
 
-## 7.1 Decisions needed from Luke
+## 7.1 Decisions
 
-| # | Decision | Needed by | Recommendation |
+**All of D1–D9 were accepted with the recommended defaults on 2026-12-05.** Owner actions that can't be done from the codebase: verify production RLS (F1), create the staging Supabase project and Render services (D6/D7), open the n8n Cloud, email provider and Google Places accounts (D2–D4), and get legal advice on POTRAZ (D8).
+
+| # | Decision | Needed by | Accepted |
 | --- | --- | --- | --- |
 | **D1** | Confirm the eight specialist agents (doc 03 §3.4) | M1 | Accept as proposed. They are data, so they can change later |
 | **D2** | Business discovery source for Zimbabwe | M2 | Google Places API (Text Search, filtered to `ZW`) as the main source, plus a manually curated seed list. Directory sites only where their terms allow automated access |

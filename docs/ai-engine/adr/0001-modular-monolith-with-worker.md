@@ -1,6 +1,6 @@
 # ADR-0001: Modular monolith with a separate worker process
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-05)
 - **Date:** 2026-12-05
 
 ## Context

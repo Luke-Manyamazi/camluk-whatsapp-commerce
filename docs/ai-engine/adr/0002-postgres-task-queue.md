@@ -1,6 +1,6 @@
 # ADR-0002: Postgres-backed durable task queue
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-05)
 - **Date:** 2026-12-05
 
 ## Context

@@ -1,6 +1,6 @@
 # ADR-0004: n8n as the execution and integration layer, not the source of truth
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-05)
 - **Date:** 2026-12-05
 
 ## Context
