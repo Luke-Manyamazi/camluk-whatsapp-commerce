@@ -2,6 +2,8 @@
 
 WhatsApp-first business automation platform for Camluk Technologies.
 
+> **In progress: Camluk AI Business Engine.** This repository is evolving into a multi-tenant AI business engine with controlled autonomy. The architecture proposal, repository audit and milestone plan are in [`docs/ai-engine/`](docs/ai-engine/README.md). The existing WhatsApp and CRM functionality below is unchanged.
+
 ## What it does
 
 - WhatsApp inbox for customer conversations
