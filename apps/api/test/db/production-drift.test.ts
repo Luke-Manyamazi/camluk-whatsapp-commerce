@@ -100,3 +100,18 @@ test("the other application's tables are left exactly as they were", async () =>
   assert.equal(rows[0].relrowsecurity, false);
   assert.equal(await canSelectAs("anon", "auth_users"), true);
 });
+
+test("new WhatsApp channels can be created the way the API inserts them", async () => {
+  await db.query("begin");
+  try {
+    await db.query(
+      `insert into public.whatsapp_channels
+         (business_id, name, whatsapp_business_account_id, phone_number_id,
+          access_token_encrypted, verify_token_encrypted, graph_api_version)
+       values ('11111111-1111-4111-8111-111111111111', 'New line', 'waba-1', '1234567892',
+               'iv.tag.data', 'iv.tag.data', 'v23.0')`,
+    );
+  } finally {
+    await db.query("rollback");
+  }
+});
