@@ -1,7 +1,8 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import AuthLayout from "@/components/auth/auth-layout";
 import { supabase } from "@/lib/supabase";
 
@@ -9,7 +10,8 @@ const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://camluk-whatsapp-commerce-web.onrender.com"
 ).replace(/\/$/, "");
 
-export default function ForgotPasswordPage() {
+function ForgotPasswordPageInner() {
+  const staff = useSearchParams().get("portal") === "staff";
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -22,7 +24,7 @@ export default function ForgotPasswordPage() {
     setSent(false);
 
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${SITE_URL}/reset-password`,
+      redirectTo: `${SITE_URL}/reset-password${staff ? "?portal=staff" : ""}`,
     });
 
     if (resetError) {
@@ -38,7 +40,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout variant={staff ? "staff" : "business"}>
       <h1 className="text-3xl font-bold text-fg">Reset your password</h1>
       <p className="mt-2 text-sm text-fg-muted">
         Enter your account email and we&apos;ll send a password reset link.
@@ -85,12 +87,20 @@ export default function ForgotPasswordPage() {
 
       <div className="mt-5 text-center">
         <Link
-          href="/login"
+          href={staff ? "/admin/login" : "/login"}
           className="text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline"
         >
           Back to sign in
         </Link>
       </div>
     </AuthLayout>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense>
+      <ForgotPasswordPageInner />
+    </Suspense>
   );
 }

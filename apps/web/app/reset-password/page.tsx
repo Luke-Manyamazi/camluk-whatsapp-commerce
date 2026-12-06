@@ -1,14 +1,15 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import AuthLayout from "@/components/auth/auth-layout";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
 const MIN_PASSWORD_LENGTH = 12;
 
-export default function ResetPasswordPage() {
+function ResetPasswordPageInner() {
+  const staff = useSearchParams().get("portal") === "staff";
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [password, setPassword] = useState("");
@@ -78,7 +79,7 @@ export default function ResetPasswordPage() {
 
   if (!ready) {
     return (
-      <AuthLayout>
+      <AuthLayout variant={staff ? "staff" : "business"}>
         <h1 className="text-3xl font-bold text-fg">Password reset</h1>
         <p className="mt-2 text-sm text-fg-muted">
           This reset link is invalid, expired, or has already been used.
@@ -94,7 +95,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout variant={staff ? "staff" : "business"}>
       <h1 className="text-3xl font-bold text-fg">Choose a new password</h1>
       <p className="mt-2 text-sm text-fg-muted">
         Use a strong password you do not reuse on another service.
@@ -149,7 +150,7 @@ export default function ResetPasswordPage() {
         {message ? (
           <button
             type="button"
-            onClick={() => router.replace("/login")}
+            onClick={() => router.replace(staff ? "/admin/login" : "/login")}
             className="h-12 w-full rounded-xl bg-brand font-semibold shadow-[var(--shadow-glow)] text-brand-fg transition hover:bg-brand-hover"
           >
             Return to sign in
@@ -165,5 +166,13 @@ export default function ResetPasswordPage() {
         )}
       </form>
     </AuthLayout>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense>
+      <ResetPasswordPageInner />
+    </Suspense>
   );
 }
