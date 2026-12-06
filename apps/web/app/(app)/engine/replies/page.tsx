@@ -93,7 +93,7 @@ export default function RepliesPage() {
       <div>
         <section className="min-w-0">
           <header className="px-4 pt-6 md:px-8 md:pt-8">
-            <h1 className="text-2xl font-semibold">Replies</h1>
+            <h1 className="text-2xl font-bold text-fg md:text-[28px]">Replies</h1>
             <p className="mt-1 text-sm text-fg-muted">
               Interested and unclear replies wait here. Interested replies are already in Leads;
               choosing Unsubscribe stops all email to that address.

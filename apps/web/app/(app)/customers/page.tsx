@@ -58,7 +58,7 @@ export default function CustomersPage() {
       <div>
         <section className="flex-1">
           <header className="px-4 pt-6 md:px-8 md:pt-8">
-            <h1 className="text-2xl font-bold">Customers</h1>
+            <h1 className="text-2xl font-bold text-fg md:text-[28px]">Customers</h1>
             <p className="mt-1 text-sm text-fg-muted">
               Manage customers and their WhatsApp activity.
             </p>

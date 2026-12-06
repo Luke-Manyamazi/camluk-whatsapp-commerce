@@ -20,7 +20,7 @@ export default function CampaignsPage() {
       <div>
         <section className="min-w-0">
           <header className="px-4 pt-6 md:px-8 md:pt-8">
-            <h1 className="text-2xl font-semibold">Campaigns</h1>
+            <h1 className="text-2xl font-bold text-fg md:text-[28px]">Campaigns</h1>
             <p className="mt-1 text-sm text-fg-muted">
               What each approved campaign sent and what came back.
             </p>

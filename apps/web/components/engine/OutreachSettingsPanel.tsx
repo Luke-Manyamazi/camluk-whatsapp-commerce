@@ -93,7 +93,7 @@ function Form({
               type="email"
               value={form.testRecipient ?? ""}
               onChange={(e) => set("testRecipient", e.target.value)}
-              className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2"
+              className="mt-1 w-full rounded-xl border border-line-strong bg-surface px-3 py-2"
               placeholder="you@camluk.co.za"
             />
           </label>
@@ -102,7 +102,7 @@ function Form({
             <input
               value={form.senderName}
               onChange={(e) => set("senderName", e.target.value)}
-              className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2"
+              className="mt-1 w-full rounded-xl border border-line-strong bg-surface px-3 py-2"
               placeholder="Camluk Technologies"
             />
           </label>
@@ -111,7 +111,7 @@ function Form({
             <input
               value={form.postalAddress}
               onChange={(e) => set("postalAddress", e.target.value)}
-              className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2"
+              className="mt-1 w-full rounded-xl border border-line-strong bg-surface px-3 py-2"
             />
           </label>
           <label className="block text-sm">
@@ -122,7 +122,7 @@ function Form({
               max={23}
               value={form.windowStartHour}
               onChange={(e) => set("windowStartHour", Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2"
+              className="mt-1 w-full rounded-xl border border-line-strong bg-surface px-3 py-2"
             />
           </label>
           <label className="block text-sm">
@@ -133,7 +133,7 @@ function Form({
               max={24}
               value={form.windowEndHour}
               onChange={(e) => set("windowEndHour", Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2"
+              className="mt-1 w-full rounded-xl border border-line-strong bg-surface px-3 py-2"
             />
           </label>
         </div>

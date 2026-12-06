@@ -39,7 +39,7 @@ export default function AutomationPage() {
         <section className="min-w-0">
           <header className="px-4 pt-6 md:px-8 md:pt-8">
             <p className="text-sm text-fg-muted">Business automation</p>
-            <h1 className="mt-1 text-2xl font-bold">Automation</h1>
+            <h1 className="mt-1 text-2xl font-bold text-fg md:text-[28px]">Automation</h1>
             <p className="mt-1 max-w-2xl text-sm text-fg-muted">
               Camluk handles the rules that turn customer messages into useful business actions.
             </p>

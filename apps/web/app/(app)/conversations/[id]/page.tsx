@@ -53,7 +53,8 @@ const deliveryLabel = (s: Message["deliveryStatus"]) =>
             ? "Failed"
             : "";
 const deliveryClass = (s: Message["deliveryStatus"]) =>
-  s === "failed" ? "text-danger" : s === "read" ? "text-info" : "text-fg-soft";
+  // Shown on the orange outbound bubble, so contrast comes from weight, not colour.
+  s === "failed" ? "font-bold underline" : s === "read" ? "font-semibold" : "";
 const formatDate = (value: string) =>
   new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
@@ -190,14 +191,14 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search"
-                    className="min-w-0 flex-1 rounded-lg border border-line-strong bg-bg px-3 py-2.5 text-sm outline-none"
+                    className="min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm outline-none"
                   />
                   <select
                     value={statusFilter}
                     onChange={(e) => {
                       setStatusFilter(e.target.value);
                     }}
-                    className="w-28 rounded-lg border border-line-strong bg-bg px-2 py-2.5 text-xs outline-none"
+                    className="w-28 rounded-xl border border-line-strong bg-surface px-2 py-2.5 text-xs outline-none"
                   >
                     <option value="">All</option>
                     <option value="open">Open</option>
@@ -222,7 +223,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                           <p className="mt-1 truncate text-xs text-fg-subtle">{c.phone}</p>
                         </div>
                         {c.unreadCount > 0 && (
-                          <span className="rounded-full bg-blue-500 px-2 py-0.5 text-[10px] font-semibold">
+                          <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold text-brand-fg">
                             {c.unreadCount}
                           </span>
                         )}
@@ -267,7 +268,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                           void updateStatus(e.target.value as Conversation["status"])
                         }
                         disabled={updatingStatus}
-                        className="rounded-lg border border-line-strong bg-bg px-3 py-2 text-xs outline-none"
+                        className="rounded-xl border border-line-strong bg-surface px-3 py-2 text-xs outline-none"
                       >
                         <option value="open">Open</option>
                         <option value="human-handoff">Human Handoff</option>
@@ -303,7 +304,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                           className={`flex ${m.direction === "outbound" ? "justify-end" : "justify-start"}`}
                         >
                           <div
-                            className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm ${m.direction === "outbound" ? "rounded-br-md bg-blue-500" : "rounded-bl-md bg-surface-2"}`}
+                            className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm ${m.direction === "outbound" ? "rounded-br-md bg-gradient-brand text-brand-fg shadow-[var(--shadow-glow)]" : "rounded-bl-md border border-line bg-surface text-fg shadow-[var(--shadow-card)]"}`}
                           >
                             <p className="whitespace-pre-wrap leading-6">{m.content}</p>
                             <div className="mt-2 flex items-center justify-end gap-2 text-[11px] opacity-80">

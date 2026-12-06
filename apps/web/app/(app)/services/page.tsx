@@ -136,7 +136,7 @@ export default function ServicesPage() {
           <header className="px-4 pt-6 md:px-8 md:pt-8">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h1 className="text-2xl font-bold">Services</h1>
+                <h1 className="text-2xl font-bold text-fg md:text-[28px]">Services</h1>
 
                 <p className="mt-1 text-sm text-fg-muted">
                   Manage the services offered by your business.
@@ -220,7 +220,7 @@ export default function ServicesPage() {
                       onChange={(event) => setName(event.target.value)}
                       placeholder="e.g. IT Support"
                       disabled={saving}
-                      className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-sm text-fg outline-none transition placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:opacity-50"
+                      className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm text-fg outline-none transition placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:opacity-50"
                     />
                   </div>
 
@@ -239,7 +239,7 @@ export default function ServicesPage() {
                       onChange={(event) => setCategory(event.target.value)}
                       placeholder="e.g. it-support"
                       disabled={saving}
-                      className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-sm text-fg outline-none transition placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:opacity-50"
+                      className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm text-fg outline-none transition placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:opacity-50"
                     />
                   </div>
 
@@ -258,7 +258,7 @@ export default function ServicesPage() {
                       placeholder="Describe what this service provides..."
                       rows={4}
                       disabled={saving}
-                      className="w-full resize-none rounded-lg border border-line-strong bg-bg px-4 py-3 text-sm text-fg outline-none transition placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:opacity-50"
+                      className="w-full resize-none rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm text-fg outline-none transition placeholder:text-fg-subtle focus:border-brand disabled:cursor-not-allowed disabled:opacity-50"
                     />
                   </div>
 
