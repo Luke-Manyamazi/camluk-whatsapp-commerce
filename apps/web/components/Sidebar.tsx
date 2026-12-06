@@ -11,6 +11,8 @@ const navigation = [
   { label: "AI Engine", href: "/engine" },
   { label: "Prospects", href: "/engine/prospects" },
   { label: "Approvals", href: "/engine/approvals" },
+  { label: "Campaigns", href: "/engine/campaigns" },
+  { label: "Replies", href: "/engine/replies" },
   { label: "Engine settings", href: "/engine/settings" },
   { label: "Settings", href: "/settings" },
 ];

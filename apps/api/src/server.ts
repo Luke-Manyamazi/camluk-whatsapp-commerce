@@ -19,6 +19,7 @@ import { enginePeriodicJobs } from "./engine/periodic.js";
 import { n8nConfigFromEnv } from "./engine/integrations/n8n/client.js";
 import { createIntegrationsRouter, createN8nCallbackRouter } from "./routes/integrations.js";
 import { createOutreachSettingsRouter, createUnsubscribeRouter } from "./routes/outreach.js";
+import { createCampaignsRouter, createRepliesRouter } from "./routes/campaigns.js";
 import { registerOutreachHooks } from "./engine/outreach/hooks.js";
 import { replyClassifierFromEnv } from "./engine/outreach/classify.js";
 import { EngineWorker } from "./engine/queue/worker.js";
@@ -116,6 +117,14 @@ app.use(
     getConfig: () => n8nConfigFromEnv(),
     outreachFrom: () => process.env.OUTREACH_FROM?.trim() || null,
   }),
+);
+app.use(
+  "/api/engine/campaigns",
+  createCampaignsRouter({ getDb: getEnginePool, authenticate: requireAuth }),
+);
+app.use(
+  "/api/engine/replies",
+  createRepliesRouter({ getDb: getEnginePool, authenticate: requireAuth }),
 );
 app.use("/api/engine", createEngineRouter({ getDb: getEnginePool, authenticate: requireAuth }));
 
