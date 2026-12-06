@@ -122,7 +122,9 @@ Server-side configuration (API and worker only, never the browser):
 | `ENGINE_MODEL_PROVIDER` | `demo` (default: deterministic, no key, no cost) or `anthropic` |
 | `ANTHROPIC_API_KEY` | Required only with `ENGINE_MODEL_PROVIDER=anthropic` |
 | `ENGINE_INLINE_WORKER` | `true` runs the worker inside the API process (staging); production uses a separate worker |
-| `GOOGLE_PLACES_API_KEY` | Business discovery (Google Places Text Search, Zimbabwe). Without it, discovery reports "not configured" |
+| `GOOGLE_PLACES_API_KEY` | Business discovery through Google Places Text Search (preferred when set) |
+| `DISCOVERY_PROVIDER` | Optional: `google_places` or `claude_web_search`. Default: Places if its key is set, else Claude web search if `ANTHROPIC_API_KEY` is set |
+| `DISCOVERY_MODEL` / `DISCOVERY_MAX_SEARCHES` | Claude web search model (default `claude-haiku-5-5`) and searches per discovery call (default 3, max 5; billed per search) |
 | `ENGINE_MAX_PROSPECTS_PER_OBJECTIVE` | Cap on prospects researched per objective (default 10) |
 
 Website research uses `CamlukResearchBot/1.0`, follows robots.txt, waits at least 5 seconds between requests to a site, fetches only public pages on ports 80/443 (never internal addresses), and stores a short excerpt plus a content hash as evidence. Owners and admins can block domains under the engine API (`/api/engine/blocked-domains`).

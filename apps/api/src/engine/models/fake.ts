@@ -91,7 +91,7 @@ export class DemoModelProvider implements ModelProvider {
             ...(next.address ? { address: next.address } : {}),
             ...(next.phone ? { phone: next.phone } : {}),
             ...(next.category ? { category: next.category } : {}),
-            source: "google_places",
+            source: next.source ?? "google_places",
             sourceRef: next.sourceRef,
           },
           id,

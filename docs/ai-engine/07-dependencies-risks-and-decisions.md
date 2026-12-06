@@ -7,7 +7,7 @@
 | # | Decision | Needed by | Accepted |
 | --- | --- | --- | --- |
 | **D1** | Confirm the eight specialist agents (doc 03 §3.4) | M1 | Accept as proposed. They are data, so they can change later |
-| **D2** | Business discovery source for Zimbabwe | M2 | Google Places API (Text Search, filtered to `ZW`) as the main source, plus a manually curated seed list. Directory sites only where their terms allow automated access |
+| **D2** | Business discovery source for Zimbabwe | M2 | Google Places API (Text Search, filtered to `ZW`) as the main source, plus a manually curated seed list. Directory sites only where their terms allow automated access. **Amended 2026-12-06:** Claude web search (Anthropic server tool) is the alternative source when Places is not configured. Its results are kept only when the business's own website, or the page naming it, came back from the search, and directory, social and news domains are rejected. Search runs on Anthropic's side, so our robots/SSRF policy applies from the crawl step on, as before |
 | **D3** | Email provider for outreach | M3 | A dedicated sending subdomain (e.g. `outreach.camluk.co.za`) on a transactional provider with reply/bounce webhooks (Resend, Postmark or Amazon SES), called through n8n. Don't send cold outreach from the main Google Workspace mailbox, because a reputation hit would affect normal business email |
 | **D4** | n8n hosting | M3 | n8n Cloud (Starter) for validation: no ops, fast to start. Move to self-hosted on Render later if cost or data residency requires it |
 | **D5** | Model provider(s) and budget | M1 | Anthropic as the main provider (Claude Sonnet for agents, Haiku for extraction and classification), behind the provider interface. Set a monthly cap per business |

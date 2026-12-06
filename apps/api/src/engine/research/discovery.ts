@@ -1,3 +1,5 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { ClaudeWebDiscovery, type MessagesClient } from "./claude-web-discovery.js";
 import { normalizeDomain } from "./normalize.js";
 
 /** A business found by a discovery source, before deduplication. */
@@ -8,7 +10,7 @@ export interface DiscoveredBusiness {
   address: string | null;
   phone: string | null;
   category: string | null;
-  source: "google_places";
+  source: "google_places" | "web";
   sourceRef: string;
 }
 
@@ -25,7 +27,9 @@ export interface DiscoveryProvider {
 
 export class DiscoveryNotConfiguredError extends Error {
   constructor() {
-    super("Business discovery is not configured (set GOOGLE_PLACES_API_KEY on the worker).");
+    super(
+      "Business discovery is not configured: set ANTHROPIC_API_KEY (Claude web search) or GOOGLE_PLACES_API_KEY on the API service.",
+    );
   }
 }
 
@@ -112,16 +116,36 @@ export class GooglePlacesDiscovery implements DiscoveryProvider {
   }
 }
 
-/** Discovery from configuration; throws a clear error when no source is configured. */
+/**
+ * Discovery from configuration. DISCOVERY_PROVIDER picks one explicitly
+ * ("google_places" or "claude_web_search"); otherwise Google Places is used when its key
+ * is set, then Claude web search when an Anthropic key is set.
+ */
 export function createDiscoveryProvider(env = process.env): DiscoveryProvider {
-  const key = env.GOOGLE_PLACES_API_KEY;
-  if (!key) {
-    return {
-      name: "unconfigured",
-      async search() {
-        throw new DiscoveryNotConfiguredError();
-      },
-    };
+  const placesKey = env.GOOGLE_PLACES_API_KEY?.trim();
+  const anthropicKey = env.ANTHROPIC_API_KEY?.trim();
+  const choice = env.DISCOVERY_PROVIDER?.trim();
+
+  if ((choice === "google_places" || !choice) && placesKey) {
+    return new GooglePlacesDiscovery(placesKey);
   }
-  return new GooglePlacesDiscovery(key);
+  if ((choice === "claude_web_search" || !choice) && anthropicKey) {
+    const client = new Anthropic({ apiKey: anthropicKey, maxRetries: 2 });
+    return new ClaudeWebDiscovery({
+      client: {
+        create: (body) =>
+          client.messages.create(
+            body as unknown as Anthropic.MessageCreateParamsNonStreaming,
+          ) as unknown as ReturnType<MessagesClient["create"]>,
+      },
+      model: env.DISCOVERY_MODEL?.trim() || undefined,
+      maxSearches: env.DISCOVERY_MAX_SEARCHES ? Number(env.DISCOVERY_MAX_SEARCHES) : undefined,
+    });
+  }
+  return {
+    name: "unconfigured",
+    async search() {
+      throw new DiscoveryNotConfiguredError();
+    },
+  };
 }
