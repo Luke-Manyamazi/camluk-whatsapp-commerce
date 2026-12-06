@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
+import { MotionConfig } from "motion/react";
 
 /** Converts any thrown value into a user-facing message. */
 export function errorMessage(error: unknown, fallback: string): string {
@@ -23,5 +24,10 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
         },
       }),
   );
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  // Animations follow the visitor's "reduce motion" setting.
+  return (
+    <QueryClientProvider client={client}>
+      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+    </QueryClientProvider>
+  );
 }

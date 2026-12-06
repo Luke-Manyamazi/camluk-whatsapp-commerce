@@ -2,8 +2,10 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
+import AuthLayout from "@/components/auth/auth-layout";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { exitDemo } from "@/lib/demo";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "https://camluk-whatsapp-commerce-api.onrender.com"
@@ -24,6 +26,8 @@ export default function LoginPage() {
 
     setLoading(true);
     setError("");
+    // A real sign-in always leaves the sample-data demo.
+    exitDemo();
 
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
@@ -76,75 +80,79 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-bg px-4">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-8 shadow-xl">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-fg">Camluk</h1>
-          <p className="mt-1 text-sm text-fg-muted">WhatsApp Commerce</p>
-        </div>
-
-        <div className="mb-6">
-          <h2 className="text-xl font-semibold text-fg">Sign in</h2>
-          <p className="mt-1 text-sm text-fg-muted">Sign in to access your Camluk workspace.</p>
-        </div>
-
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div>
-            <label htmlFor="email" className="mb-2 block text-sm font-medium text-fg-soft">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-              autoComplete="email"
-              className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-fg outline-none transition focus:border-brand"
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="password" className="mb-2 block text-sm font-medium text-fg-soft">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              autoComplete="current-password"
-              className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-fg outline-none transition focus:border-brand"
-              placeholder="••••••••"
-            />
-          </div>
-
-          {error && (
-            <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-              {error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-brand px-4 py-3 font-medium text-brand-fg transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-
-        <div className="mt-5 text-center">
-          <Link
-            href="/forgot-password"
-            className="text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline"
-          >
-            Forgot your password?
-          </Link>
-        </div>
+    <AuthLayout>
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-fg">Welcome back</h1>
+        <p className="mt-2 text-sm text-fg-muted">Sign in to your Camluk workspace.</p>
       </div>
-    </main>
+
+      <form onSubmit={handleLogin} className="space-y-5">
+        <div>
+          <label htmlFor="email" className="mb-2 block text-sm font-medium text-fg-soft">
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            autoComplete="email"
+            className="h-12 w-full rounded-xl border border-line-strong bg-surface px-4 text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
+            placeholder="you@example.com"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="password" className="mb-2 block text-sm font-medium text-fg-soft">
+            Password
+          </label>
+          <input
+            id="password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            autoComplete="current-password"
+            className="h-12 w-full rounded-xl border border-line-strong bg-surface px-4 text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
+            placeholder="••••••••"
+          />
+        </div>
+
+        {error && (
+          <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+            {error}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="h-12 w-full rounded-xl bg-brand font-semibold shadow-[var(--shadow-glow)] text-brand-fg transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {loading ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
+
+      <div className="mt-5 text-center">
+        <Link
+          href="/forgot-password"
+          className="text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline"
+        >
+          Forgot your password?
+        </Link>
+      </div>
+      <p className="mt-8 rounded-2xl border border-line bg-surface-2/60 p-4 text-center text-sm text-fg-muted">
+        New to Camluk?{" "}
+        <Link href="/demo" className="font-semibold text-brand-ink hover:underline">
+          Try the live demo
+        </Link>{" "}
+        or{" "}
+        <Link href="/#contact" className="font-semibold text-brand-ink hover:underline">
+          talk to us
+        </Link>
+        .
+      </p>
+    </AuthLayout>
   );
 }
