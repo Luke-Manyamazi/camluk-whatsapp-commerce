@@ -4,8 +4,30 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
+import { motion } from "motion/react";
+import {
+  Archive,
+  ArrowUpRight,
+  ClipboardCheck,
+  Copy,
+  MessagesSquare,
+  Package,
+  PauseCircle,
+  PlayCircle,
+  Target,
+  UserPlus,
+  Users,
+  Wrench,
+} from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { errorMessage } from "@/lib/query";
+import BusinessHeader from "@/components/admin/business-header";
+import { formatDay } from "@/components/admin/tenant";
+import { Badge } from "@/components/ui/badge";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatCard } from "@/components/ui/stat-card";
 
 type Member = {
   id: string;
@@ -29,6 +51,8 @@ type Business = {
   members: Member[];
 };
 
+const ROLE_TONE = { owner: "brand", admin: "violet", member: "neutral" } as const;
+
 export default function BusinessAdminPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
@@ -39,11 +63,9 @@ export default function BusinessAdminPage() {
       (await apiFetch<{ business: Business }>(`/api/platform/businesses/${id}`)).business,
   });
   const business = query.data ?? null;
-  const loading = query.isPending;
   const [actionError, setActionError] = useState("");
-  const error =
-    actionError || (query.error ? errorMessage(query.error, "Unable to load business.") : "");
   const [actionLoading, setActionLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   async function setStatus(status: string) {
     const message =
@@ -63,6 +85,7 @@ export default function BusinessAdminPage() {
       queryClient.setQueryData<Business>(queryKey, (current) =>
         current ? { ...current, ...result.business } : current,
       );
+      void queryClient.invalidateQueries({ queryKey: ["platform", "overview"] });
     } catch (err) {
       setActionError(errorMessage(err, "Unable to update business."));
     } finally {
@@ -70,238 +93,252 @@ export default function BusinessAdminPage() {
     }
   }
 
-  if (loading)
-    return <main className="min-h-screen bg-bg p-8 text-fg-muted">Loading business...</main>;
-  if (!business)
-    return (
-      <main className="min-h-screen bg-bg p-8 text-danger">{error || "Business not found."}</main>
-    );
-  const owner = business.members.find((member) => member.role === "owner");
-  const statusClass =
-    business.status === "active"
-      ? "bg-success/10 text-success border-success/20"
-      : business.status === "suspended"
-        ? "bg-warning/10 text-warning border-warning/20"
-        : "bg-danger/10 text-danger border-danger/20";
-  const areas = [
-    ["Customers", business.customers, "/customers"],
-    ["Leads", business.leads, "/leads"],
-    ["Conversations", business.conversations, "/conversations"],
-    ["Services", business.services, "/services"],
-  ] as const;
+  const owner = business?.members.find((member) => member.role === "owner");
 
   return (
-    <main className="min-h-screen bg-bg text-fg">
-      <header className="border-b border-line bg-surface/80 px-5 py-5 sm:px-8">
-        <div className="mx-auto max-w-6xl">
-          <Link href="/admin" className="text-xs text-fg-muted hover:text-fg">
-            ← Platform Control Centre
-          </Link>
-          <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-info">Business</p>
-              <h1 className="mt-1 text-2xl font-bold">{business.name}</h1>
-              <p className="mt-1 text-sm text-fg-muted">/{business.slug}</p>
-            </div>
-            <span
-              className={`rounded-full border px-3 py-2 text-xs font-medium capitalize ${statusClass}`}
-            >
-              {business.status}
-            </span>
-          </div>
+    <div className="space-y-6 p-4 md:p-8">
+      <BusinessHeader
+        id={id}
+        actions={
+          <>
+            <ButtonLink href={`/admin/businesses/${id}/onboarding`} variant="outline">
+              <ClipboardCheck className="size-4" /> Onboarding
+            </ButtonLink>
+            <ButtonLink href={`/admin/businesses/${id}/configuration`}>
+              <Wrench className="size-4" /> Configuration
+            </ButtonLink>
+          </>
+        }
+      />
+
+      {(actionError || query.isError) && (
+        <Card className="border-danger/30 p-4 text-sm text-danger">
+          {actionError || errorMessage(query.error, "Unable to load business.")}
+        </Card>
+      )}
+
+      {query.isPending ? (
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-[130px] rounded-2xl" />
+          ))}
         </div>
-      </header>
-      <div className="mx-auto max-w-6xl p-5 sm:p-8">
-        {error && (
-          <div className="mb-6 rounded-lg border border-danger/20 bg-danger/10 p-4 text-sm text-danger">
-            {error}
+      ) : business ? (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <StatCard
+              index={0}
+              label="Customers"
+              value={business.customers}
+              hint="In this workspace"
+              icon={Users}
+              accent="success"
+            />
+            <StatCard
+              index={1}
+              label="Leads"
+              value={business.leads}
+              hint="Service requests"
+              icon={Target}
+              accent="brand"
+            />
+            <StatCard
+              index={2}
+              label="Conversations"
+              value={business.conversations}
+              hint="WhatsApp chats"
+              icon={MessagesSquare}
+              accent="info"
+            />
+            <StatCard
+              index={3}
+              label="Services"
+              value={business.services}
+              hint={`${business.whatsappChannels ?? 0} WhatsApp channel(s)`}
+              icon={Package}
+              accent="violet"
+            />
           </div>
-        )}
-        <div className="mb-6 flex flex-wrap gap-3">
-          <Link
-            href={`/admin/businesses/${id}/onboarding`}
-            className="rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-brand-fg hover:bg-emerald-300"
-          >
-            Business Onboarding →
-          </Link>
-          <Link
-            href="/dashboard"
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-fg hover:bg-brand-hover"
-          >
-            Open Business Workspace →
-          </Link>
-          <Link
-            href={`/admin/businesses/${id}/configuration`}
-            className="rounded-lg border border-info/30 bg-info/5 px-4 py-2 text-sm text-info hover:bg-info/10"
-          >
-            Camluk Configuration →
-          </Link>
-        </div>
 
-        <section className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
-          <h2 className="font-semibold">Overview</h2>
-          <p className="mt-1 text-sm text-fg-muted">Tenant usage and operational areas.</p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {[
-              ["Members", business.member_count],
-              ["Customers", business.customers],
-              ["Leads", business.leads],
-              ["Conversations", business.conversations],
-              ["Services", business.services],
-            ].map(([label, value]) => (
-              <div key={String(label)} className="rounded-xl border border-line bg-bg p-5">
-                <p className="text-sm text-fg-muted">{label}</p>
-                <p className="mt-3 text-2xl font-bold">{value}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-6 rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
-          <h2 className="font-semibold">Business Information</h2>
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <div>
-              <p className="text-xs uppercase tracking-wider text-fg-subtle">Business name</p>
-              <p className="mt-1 text-sm">{business.name}</p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-wider text-fg-subtle">Slug</p>
-              <p className="mt-1 text-sm">/{business.slug}</p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-wider text-fg-subtle">Business ID</p>
-              <p className="mt-1 break-all text-sm text-fg-soft">{business.id}</p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-wider text-fg-subtle">Created</p>
-              <p className="mt-1 text-sm">{new Date(business.created_at).toLocaleDateString()}</p>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-wider text-fg-subtle">Owner</p>
-              <p className="mt-1 text-sm">{owner?.email || owner?.user_id || "Not assigned"}</p>
-            </div>
-          </div>
-        </section>
-
-        <section className="mt-6 rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="font-semibold">Team & Access</h2>
-              <p className="mt-1 text-sm text-fg-muted">
-                Users currently assigned to this business.
-              </p>
-            </div>
-            <button
-              disabled
-              className="rounded-lg border border-line-strong px-4 py-2 text-sm text-fg-subtle"
-            >
-              + Add Member — coming soon
-            </button>
-          </div>
-          <div className="mt-5 space-y-3">
-            {business.members.map((member) => (
-              <div
-                key={member.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-bg p-4"
-              >
-                <div>
-                  <p className="text-sm font-medium">{member.email || member.user_id}</p>
-                  <p className="mt-1 text-xs capitalize text-fg-subtle">{member.role}</p>
-                </div>
-                <span className="text-xs text-fg-subtle">
-                  Joined {new Date(member.created_at).toLocaleDateString()}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-6 rounded-xl border border-info/20 bg-info/5 p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-info">
-                Camluk-managed configuration
-              </p>
-              <h2 className="mt-1 font-semibold">Technical setup stays with Camluk</h2>
-              <p className="mt-1 max-w-2xl text-sm text-fg-muted">
-                Manage automation rules, WhatsApp Business channels and protected integration
-                credentials from the platform side. Business users see only the simple workspace
-                controls.
-              </p>
-            </div>
-            <Link
-              href={`/admin/businesses/${id}/configuration`}
-              className="shrink-0 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-fg"
-            >
-              Manage configuration →
-            </Link>
-          </div>
-        </section>
-
-        <section className="mt-6 rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
-          <h2 className="font-semibold">Workspace</h2>
-          <p className="mt-1 text-sm text-fg-muted">Operational areas for this tenant.</p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {areas.map(([label, count, path]) => (
-              <Link
-                key={label}
-                href={path}
-                className="flex items-center justify-between rounded-lg border border-line bg-bg p-4 hover:border-line-strong"
-              >
-                <span className="text-sm">{label}</span>
-                <span className="text-sm text-fg-muted">{count} · View →</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-6 rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
-          <h2 className="font-semibold">Business Lifecycle</h2>
-          <p className="mt-1 text-sm text-fg-muted">
-            Platform controls apply to the tenant; operational data remains inside the business
-            workspace.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <span
-              className={`rounded-full border px-3 py-2 text-xs font-medium capitalize ${statusClass}`}
-            >
-              Status: {business.status}
-            </span>
-            {business.status !== "archived" && (
-              <button
-                disabled={actionLoading}
-                onClick={() =>
-                  void setStatus(business.status === "active" ? "suspended" : "active")
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card className="lg:col-span-2">
+              <CardHeader
+                title="Team & access"
+                description={`${business.member_count} member${business.member_count === 1 ? "" : "s"} with access to this workspace`}
+                action={
+                  <Button variant="outline" size="sm" disabled title="Coming soon">
+                    <UserPlus className="size-3.5" /> Add member
+                  </Button>
                 }
-                className="rounded-lg border border-line-strong px-4 py-2 text-sm text-fg-soft hover:bg-surface-2 disabled:opacity-50"
-              >
-                {actionLoading
-                  ? "Updating..."
-                  : business.status === "active"
-                    ? "Suspend Business"
-                    : "Reactivate Business"}
-              </button>
-            )}
+              />
+              <ul className="divide-y divide-line px-5 pb-2 pt-3">
+                {business.members.map((member, i) => (
+                  <motion.li
+                    key={member.id}
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.05 }}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <span className="flex items-center gap-3">
+                      <span className="flex size-9 items-center justify-center rounded-full bg-brand-soft font-display text-sm font-bold text-brand-ink">
+                        {(member.email ?? member.user_id).slice(0, 1).toUpperCase()}
+                      </span>
+                      <span>
+                        <span className="block text-sm font-medium text-fg">
+                          {member.email || member.user_id}
+                        </span>
+                        <span className="block text-xs text-fg-subtle">
+                          Joined {formatDay(member.created_at)}
+                        </span>
+                      </span>
+                    </span>
+                    <Badge
+                      tone={ROLE_TONE[member.role as keyof typeof ROLE_TONE] ?? "neutral"}
+                      className="capitalize"
+                    >
+                      {member.role}
+                    </Badge>
+                  </motion.li>
+                ))}
+              </ul>
+            </Card>
+
+            <Card>
+              <CardHeader title="Details" />
+              <dl className="space-y-4 p-5 text-sm">
+                {[
+                  ["Owner", owner?.email || owner?.user_id || "Not assigned"],
+                  ["Slug", `/${business.slug}`],
+                  ["Created", formatDay(business.created_at)],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">
+                      {label}
+                    </dt>
+                    <dd className="mt-1 text-fg">{value}</dd>
+                  </div>
+                ))}
+                <div>
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">
+                    Business ID
+                  </dt>
+                  <dd className="mt-1 flex items-center gap-2">
+                    <code className="truncate rounded-lg bg-surface-2 px-2 py-1 font-mono text-xs text-fg-soft">
+                      {business.id}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(business.id);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1500);
+                      }}
+                      className="rounded-lg p-1.5 text-fg-subtle transition hover:bg-surface-2 hover:text-fg"
+                      aria-label="Copy business ID"
+                    >
+                      <Copy className="size-3.5" />
+                    </button>
+                    {copied && <span className="text-xs text-success">Copied</span>}
+                  </dd>
+                </div>
+              </dl>
+            </Card>
           </div>
-        </section>
-        <section className="mt-6 rounded-xl border border-danger/30/60 bg-red-950/10 p-6">
-          <h2 className="font-semibold text-danger">Danger Zone</h2>
-          <p className="mt-1 text-sm text-fg-muted">
-            Archive this tenant when it should no longer be available for normal business use.
-          </p>
-          {business.status !== "archived" ? (
-            <button
-              disabled={actionLoading}
-              onClick={() => void setStatus("archived")}
-              className="mt-5 rounded-lg border border-danger/30 px-4 py-2 text-sm text-danger hover:bg-red-950/40 disabled:opacity-50"
-            >
-              Archive Business
-            </button>
-          ) : (
-            <p className="mt-5 text-sm font-medium text-danger">This business is archived.</p>
-          )}
-        </section>
-      </div>
-    </main>
+
+          <Card className="relative overflow-hidden">
+            <div className="bg-gradient-brand pointer-events-none absolute -right-16 -top-16 size-48 rounded-full opacity-10 blur-3xl" />
+            <div className="relative flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-ink">
+                  Camluk-managed configuration
+                </p>
+                <h2 className="mt-1 text-lg font-semibold text-fg">
+                  Technical setup stays with Camluk
+                </h2>
+                <p className="mt-1 max-w-2xl text-sm text-fg-muted">
+                  Automation rules, WhatsApp Business channels and protected integration credentials
+                  are managed from the platform. Business users only see simple workspace controls.
+                </p>
+              </div>
+              <ButtonLink href={`/admin/businesses/${id}/configuration`} className="shrink-0">
+                Manage configuration <ArrowUpRight className="size-4" />
+              </ButtonLink>
+            </div>
+          </Card>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader
+                title="Lifecycle"
+                description="Platform controls apply to the whole tenant; its data stays inside the workspace."
+              />
+              <div className="flex flex-wrap items-center gap-3 p-5">
+                <Badge
+                  tone={
+                    business.status === "active"
+                      ? "success"
+                      : business.status === "suspended"
+                        ? "warning"
+                        : "neutral"
+                  }
+                  dot
+                  className="capitalize"
+                >
+                  {business.status}
+                </Badge>
+                {business.status !== "archived" && (
+                  <Button
+                    variant="outline"
+                    disabled={actionLoading}
+                    onClick={() =>
+                      void setStatus(business.status === "active" ? "suspended" : "active")
+                    }
+                  >
+                    {business.status === "active" ? (
+                      <PauseCircle className="size-4" />
+                    ) : (
+                      <PlayCircle className="size-4" />
+                    )}
+                    {actionLoading
+                      ? "Updating…"
+                      : business.status === "active"
+                        ? "Suspend business"
+                        : "Reactivate business"}
+                  </Button>
+                )}
+                <Link
+                  href="/dashboard"
+                  className="text-sm font-semibold text-brand-ink hover:underline"
+                >
+                  Open business app →
+                </Link>
+              </div>
+            </Card>
+            <Card className="border-danger/25">
+              <CardHeader
+                title={<span className="text-danger">Danger zone</span>}
+                description="Archive this tenant when it should no longer be available for normal business use."
+              />
+              <div className="p-5">
+                {business.status !== "archived" ? (
+                  <Button
+                    variant="danger"
+                    disabled={actionLoading}
+                    onClick={() => void setStatus("archived")}
+                  >
+                    <Archive className="size-4" /> Archive business
+                  </Button>
+                ) : (
+                  <p className="text-sm font-medium text-fg-muted">This business is archived.</p>
+                )}
+              </div>
+            </Card>
+          </div>
+        </>
+      ) : (
+        <Card className="p-6 text-sm text-fg-muted">Business not found.</Card>
+      )}
+    </div>
   );
 }

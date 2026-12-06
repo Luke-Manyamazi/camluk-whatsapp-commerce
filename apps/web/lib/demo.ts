@@ -43,8 +43,9 @@ const BUSINESS_ID = "d0000000-0000-4000-8000-000000000001";
 const now = Date.now();
 const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 const days = (d: number, minutes = 0) => ago(d * 1440 + minutes);
+// Real-shaped UUIDs (8-4-4-4-12), so ID-based routing behaves as it does with live data.
 const uid = (prefix: string, n: number) =>
-  `${prefix}${String(n).padStart(4, "0")}-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  `${prefix}${String(n).padStart(8 - prefix.length, "0")}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 const people = [
   ["Tendai Moyo", "+263 77 214 5521", "tendai@moyobuilders.co.zw"],
@@ -720,7 +721,8 @@ export async function demoFetch(path: string, options: RequestInit = {}): Promis
       ],
     };
   }
-  if (p === "/api/platform/me") return { isPlatformAdmin: false };
+  if (p === "/api/platform/me") return { userId: "demo-admin", role: "super_admin" };
+  if (p.startsWith("/api/platform/")) return platformFetch(p, method, body);
 
   // CRM
   if (p === "/api/services") {
@@ -1001,4 +1003,133 @@ export async function demoFetch(path: string, options: RequestInit = {}): Promis
 
   // Anything else (platform admin, unknown writes): acknowledge without effect.
   return ok(method === "GET" ? {} : { ok: true });
+}
+
+// ---------------------------------------------------------------------------
+// Platform (Camluk staff) sample data
+
+const tenants = [
+  ["Savanna Home & Hardware", "savanna", "active", 4, 128, 46, 212, 5, 1, 120],
+  ["Mbare Fresh Grocers", "mbare-fresh", "active", 3, 342, 71, 518, 18, 2, 95],
+  ["Hillside Academy", "hillside-academy", "active", 2, 61, 22, 140, 6, 1, 64],
+  ["Kopje Auto Spares", "kopje-auto", "active", 2, 77, 19, 96, 34, 1, 41],
+  ["Matopos Lodge", "matopos-lodge", "suspended", 1, 15, 4, 22, 3, 0, 30],
+  ["Dinas Day Care", "dinas-day-care", "archived", 1, 0, 0, 0, 1, 0, 80],
+] as const;
+
+type DemoTenant = {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  created_at: string;
+  members: number;
+  customers: number;
+  leads: number;
+  conversations: number;
+  services: number;
+};
+
+const platform: { businesses: DemoTenant[] } = {
+  businesses: tenants.map(
+    ([name, slug, status, members, customers, leads, conversations, services, , age], i) => ({
+      id: uid("b0", i + 1),
+      name,
+      slug,
+      status: status as string,
+      created_at: days(age),
+      members,
+      customers,
+      leads,
+      conversations,
+      services,
+    }),
+  ),
+};
+
+function platformFetch(p: string, method: string, body: Record<string, unknown>): unknown {
+  const seg = p.split("/").filter(Boolean).slice(1); // platform, businesses|onboarding, id, …
+  if (p === "/api/platform/businesses") {
+    if (method === "POST") {
+      const business = {
+        id: `b-${Date.now()}`,
+        name: String(body.name ?? "New business"),
+        slug: String(body.slug ?? "new-business"),
+        status: "active",
+        created_at: new Date().toISOString(),
+        members: 1,
+        customers: 0,
+        leads: 0,
+        conversations: 0,
+        services: 0,
+      };
+      platform.businesses.unshift(business);
+      return { business };
+    }
+    return { businesses: platform.businesses };
+  }
+  if (seg[1] === "onboarding" && seg[2]) {
+    const b = platform.businesses.find((x) => x.id === seg[2]) ?? platform.businesses[0];
+    const done = b.status === "active";
+    return {
+      onboarding: {
+        business_details_completed: true,
+        workspace_completed: true,
+        services_completed: b.services > 0,
+        whatsapp_completed: done,
+        automation_completed: done,
+        verification_completed: done && b.leads > 20,
+        completed_at: done && b.leads > 20 ? b.created_at : null,
+      },
+      readiness: {
+        business: { id: b.id, name: b.name, status: b.status },
+        checks: {
+          business_details: true,
+          workspace: true,
+          services: b.services > 0,
+          whatsapp: done,
+          automation: done,
+        },
+        counts: {
+          services: b.services,
+          whatsappChannels: done ? 1 : 0,
+          activeAutomationRules: done ? 3 : 0,
+        },
+      },
+    };
+  }
+  if (seg[1] === "businesses" && seg[2]) {
+    const b = platform.businesses.find((x) => x.id === seg[2]) ?? platform.businesses[0];
+    if (seg[3] === "automation")
+      return { rules: store.rules.map((r) => ({ ...r, action_config: {} })) };
+    if (seg[3] === "whatsapp")
+      return {
+        channels: [
+          {
+            id: "ch-1",
+            name: "Main line",
+            whatsapp_business_account_id: "209384756102",
+            phone_number_id: "102938475610",
+            graph_api_version: "v23.0",
+            active: true,
+          },
+        ],
+      };
+    if (method === "PATCH" && typeof body.status === "string") b.status = body.status;
+    return {
+      business: {
+        ...b,
+        member_count: b.members,
+        whatsappChannels: 1,
+        members: Array.from({ length: b.members }, (_, i) => ({
+          id: `m${i}`,
+          user_id: `u${i}`,
+          role: i === 0 ? "owner" : i === 1 ? "admin" : "member",
+          email: ["owner", "manager", "sales", "support"][i] + "@" + b.slug + ".co.zw",
+          created_at: b.created_at,
+        })),
+      },
+    };
+  }
+  return { ok: true };
 }

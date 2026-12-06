@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import BusinessHeader from "@/components/admin/business-header";
 
 type Onboarding = {
   business_details_completed: boolean;
@@ -129,13 +130,11 @@ export default function BusinessOnboardingPage() {
   }
 
   if (loading) {
-    return <main className="min-h-screen bg-bg p-8 text-fg-muted">Loading onboarding...</main>;
+    return <div className="p-8 text-sm text-fg-muted">Loading onboarding…</div>;
   }
 
   if (!onboarding || !readiness) {
-    return (
-      <main className="min-h-screen bg-bg p-8 text-danger">{error || "Business not found."}</main>
-    );
+    return <div className="p-8 text-sm text-danger">{error || "Business not found."}</div>;
   }
 
   const derived = steps.map((step) => ({
@@ -150,36 +149,35 @@ export default function BusinessOnboardingPage() {
   const configHref = `${businessHref}/configuration`;
 
   return (
-    <main className="min-h-screen bg-bg text-fg">
-      <header className="border-b border-line bg-surface/80 px-5 py-5 sm:px-8">
-        <div className="mx-auto max-w-5xl">
-          <Link href={businessHref} className="text-xs text-fg-muted hover:text-fg">
-            ← Business
-          </Link>
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-6 p-4 md:p-8">
+      <BusinessHeader id={id} />
+
+      <div className="space-y-6">
+        <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
+          <div className="bg-gradient-brand pointer-events-none absolute -right-16 -top-16 size-48 rounded-full opacity-10 blur-3xl" />
+          <div className="relative flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-info">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-ink">
                 Business onboarding
               </p>
-              <h1 className="mt-1 text-2xl font-bold">Set up {readiness.business.name}</h1>
+              <h2 className="mt-1 text-xl font-semibold text-fg">
+                Set up {readiness.business.name}
+              </h2>
               <p className="mt-1 text-sm text-fg-muted">
                 Complete the setup once, verify it, then hand the workspace over to the business.
               </p>
             </div>
             <span
-              className={`rounded-full border px-3 py-2 text-xs font-medium ${
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${
                 allReady
-                  ? "border-success/20 bg-success/10 text-success"
-                  : "border-line-strong text-fg-muted"
+                  ? "bg-success/10 text-success ring-success/20"
+                  : "bg-surface-2 text-fg-muted ring-line"
               }`}
             >
-              {allReady ? "Ready" : `${completed} of ${steps.length} complete`}
+              {allReady ? "Ready to hand over" : `${completed} of ${steps.length} complete`}
             </span>
           </div>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-5xl space-y-6 p-5 sm:p-8">
+        </section>
         {error && (
           <div className="rounded-lg border border-danger/20 bg-danger/10 p-4 text-sm text-danger">
             {error}
@@ -325,6 +323,6 @@ export default function BusinessOnboardingPage() {
           </p>
         )}
       </div>
-    </main>
+    </div>
   );
 }

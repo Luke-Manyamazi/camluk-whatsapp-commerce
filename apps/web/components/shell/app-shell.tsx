@@ -2,10 +2,20 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowLeftRight,
   Bell,
   Building2,
   Check,
@@ -17,6 +27,7 @@ import {
   Menu,
   Plus,
   Search,
+  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
@@ -30,7 +41,17 @@ import { supabase } from "@/lib/supabase";
 import { DEMO_EMAIL, exitDemo, isDemoMode } from "@/lib/demo";
 import { cn } from "@/lib/cn";
 import { Logo, LogoMark } from "@/components/ui/logo";
-import { ALL_NAV_ITEMS, NAV_GROUPS, isActive, type NavItem } from "./nav";
+import { NAV_GROUPS, isActive, platformNavGroups, type NavItem } from "./nav";
+
+export type ShellVariant = "business" | "platform";
+const VariantContext = createContext<ShellVariant>("business");
+
+/** Navigation for the current area: the business app or the Camluk platform. */
+function useNavGroups() {
+  const variant = useContext(VariantContext);
+  const pathname = usePathname();
+  return variant === "platform" ? platformNavGroups(pathname) : NAV_GROUPS;
+}
 import { ThemeToggle } from "./theme";
 import { useAttentionCounts } from "./use-counts";
 
@@ -145,10 +166,12 @@ function SidebarContent({
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
-  const counts = useAttentionCounts();
+  const variant = useContext(VariantContext);
+  const counts = useAttentionCounts(variant === "business");
+  const groups = useNavGroups();
   return (
     <nav className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-3 py-4">
-      {NAV_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.label}>
           {!collapsed ? (
             <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-fg-subtle">
@@ -366,12 +389,15 @@ function CommandMenu({ open, onClose }: { open: boolean; onClose: () => void }) 
 
 function CommandPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const groups = useNavGroups();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const results = useMemo(
     () =>
-      ALL_NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase())),
-    [query],
+      groups
+        .flatMap((group) => group.items)
+        .filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase())),
+    [query, groups],
   );
   function go(item: NavItem | undefined) {
     if (!item) return;
@@ -502,10 +528,76 @@ function DemoBanner() {
   );
 }
 
+function PlatformCard() {
+  return (
+    <div className="relative mx-3 mb-3 overflow-hidden rounded-2xl border border-line bg-surface-2/70 p-4">
+      <div className="bg-gradient-brand absolute -right-6 -top-6 size-20 rounded-full opacity-20 blur-2xl" />
+      <p className="relative flex items-center gap-1.5 text-sm font-semibold text-fg">
+        <ShieldCheck className="size-4 text-brand-ink" /> Platform control
+      </p>
+      <p className="relative mt-1 text-xs text-fg-muted">
+        Every business is an isolated tenant. Changes here are audited.
+      </p>
+      <Link
+        href="/dashboard"
+        className="relative mt-3 flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface text-xs font-semibold text-fg transition hover:bg-surface-2"
+      >
+        <ArrowLeftRight className="size-3.5" /> Open business app
+      </Link>
+    </div>
+  );
+}
+
+type PlatformMe = { role?: string };
+
+function PlatformActions() {
+  const me = useQuery({
+    queryKey: ["platform", "me"],
+    queryFn: () => apiFetch<PlatformMe>("/api/platform/me"),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const role = me.data?.role?.replace(/_/g, " ");
+  return (
+    <>
+      {role && (
+        <span className="hidden items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft px-3 py-1 text-xs font-semibold capitalize text-brand-ink md:flex">
+          <ShieldCheck className="size-3.5" /> {role}
+        </span>
+      )}
+      <Link
+        href="/dashboard"
+        className="hidden h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-sm font-medium text-fg transition hover:bg-surface-2 lg:flex"
+      >
+        <ArrowLeftRight className="size-4 text-fg-subtle" /> Business app
+      </Link>
+      <Link
+        href="/admin/businesses/new"
+        aria-label="Create business"
+        title="Create business"
+        className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand px-2.5 text-sm font-semibold text-brand-fg shadow-[var(--shadow-glow)] transition hover:bg-brand-hover sm:flex xl:px-3.5"
+      >
+        <Plus className="size-4" />
+        <span className="hidden xl:inline">Create business</span>
+      </Link>
+    </>
+  );
+}
+
 const subscribeNoop = () => () => {};
 
 /** The signed-in app frame: grouped sidebar, top bar and animated page area. */
-export default function AppShell({ children }: { children: ReactNode }) {
+export default function AppShell({
+  children,
+  variant = "business",
+}: {
+  children: ReactNode;
+  variant?: ShellVariant;
+}) {
+  const platform = variant === "platform";
+  const home = platform ? "/admin" : "/dashboard";
+  const subtitle = platform ? "Platform control centre" : "Business platform";
+  const SideCard = platform ? PlatformCard : EngineCard;
   const demo = useSyncExternalStore(subscribeNoop, isDemoMode, () => false);
   const banner = demo ? <DemoBanner /> : null;
   const pathname = usePathname();
@@ -528,141 +620,147 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className={cn("min-h-screen bg-bg", banner ? "pt-10" : null)}>
-      {banner}
-      {/* Desktop sidebar */}
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-surface transition-[width] duration-300 lg:flex",
-          banner ? "top-10" : null,
-          collapsed ? "w-[76px]" : "w-[264px]",
-        )}
-      >
-        <div
+    <VariantContext.Provider value={variant}>
+      <div className={cn("min-h-screen bg-bg", banner ? "pt-10" : null)}>
+        {banner}
+        {/* Desktop sidebar */}
+        <aside
           className={cn(
-            "flex h-16 items-center border-b border-line px-5",
-            collapsed && "justify-center px-0",
+            "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-surface transition-[width] duration-300 lg:flex",
+            banner ? "top-10" : null,
+            collapsed ? "w-[76px]" : "w-[264px]",
           )}
         >
-          <Link href="/dashboard">
-            {collapsed ? <LogoMark /> : <Logo subtitle="Business platform" />}
-          </Link>
-        </div>
-        <SidebarContent collapsed={collapsed} />
-        {!collapsed && <EngineCard />}
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          className="flex h-11 items-center gap-2 border-t border-line px-5 text-xs font-medium text-fg-subtle transition hover:text-fg"
-        >
-          {collapsed ? (
-            <ChevronsRight className="mx-auto size-4" />
-          ) : (
+          <div
+            className={cn(
+              "flex h-16 items-center border-b border-line px-5",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            <Link href={home}>{collapsed ? <LogoMark /> : <Logo subtitle={subtitle} />}</Link>
+          </div>
+          <SidebarContent collapsed={collapsed} />
+          {!collapsed && <SideCard />}
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            className="flex h-11 items-center gap-2 border-t border-line px-5 text-xs font-medium text-fg-subtle transition hover:text-fg"
+          >
+            {collapsed ? (
+              <ChevronsRight className="mx-auto size-4" />
+            ) : (
+              <>
+                <ChevronsLeft className="size-4" /> Collapse
+              </>
+            )}
+          </button>
+        </aside>
+
+        {/* Mobile drawer */}
+        <AnimatePresence>
+          {mobileOpen && (
             <>
-              <ChevronsLeft className="size-4" /> Collapse
+              <motion.div
+                className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setMobileOpen(false)}
+              />
+              <motion.aside
+                className="fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col border-r border-line bg-surface lg:hidden"
+                initial={{ x: -300 }}
+                animate={{ x: 0 }}
+                exit={{ x: -300 }}
+                transition={{ type: "spring", stiffness: 400, damping: 40 }}
+              >
+                <div className="flex h-16 items-center justify-between border-b border-line px-5">
+                  <Logo subtitle={subtitle} />
+                  <button
+                    type="button"
+                    onClick={() => setMobileOpen(false)}
+                    aria-label="Close menu"
+                    className="text-fg-muted"
+                  >
+                    <X className="size-5" />
+                  </button>
+                </div>
+                <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
+                <SideCard />
+              </motion.aside>
             </>
           )}
-        </button>
-      </aside>
+        </AnimatePresence>
 
-      {/* Mobile drawer */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <>
-            <motion.div
-              className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setMobileOpen(false)}
-            />
-            <motion.aside
-              className="fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col border-r border-line bg-surface lg:hidden"
-              initial={{ x: -300 }}
-              animate={{ x: 0 }}
-              exit={{ x: -300 }}
-              transition={{ type: "spring", stiffness: 400, damping: 40 }}
-            >
-              <div className="flex h-16 items-center justify-between border-b border-line px-5">
-                <Logo subtitle="Business platform" />
-                <button
-                  type="button"
-                  onClick={() => setMobileOpen(false)}
-                  aria-label="Close menu"
-                  className="text-fg-muted"
-                >
-                  <X className="size-5" />
-                </button>
-              </div>
-              <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
-              <EngineCard />
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
-
-      <div
-        className={cn(
-          "transition-[padding] duration-300",
-          collapsed ? "lg:pl-[76px]" : "lg:pl-[264px]",
-        )}
-      >
-        <header
+        <div
           className={cn(
-            "sticky z-30 flex h-16 items-center gap-3 border-b border-line bg-bg/80 px-4 backdrop-blur-xl md:px-8",
-            banner ? "top-10" : "top-0",
+            "transition-[padding] duration-300",
+            collapsed ? "lg:pl-[76px]" : "lg:pl-[264px]",
           )}
         >
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open menu"
-            className="flex size-9 items-center justify-center rounded-xl text-fg-muted hover:bg-surface-2 lg:hidden"
+          <header
+            className={cn(
+              "sticky z-30 flex h-16 items-center gap-3 border-b border-line bg-bg/80 px-4 backdrop-blur-xl md:px-8",
+              banner ? "top-10" : "top-0",
+            )}
           >
-            <Menu className="size-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setCommandOpen(true)}
-            className="flex h-9 w-full max-w-sm items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm text-fg-subtle transition hover:border-line-strong"
-          >
-            <Search className="size-4" />
-            <span className="flex-1 text-left">Search…</span>
-            <kbd className="hidden rounded-md border border-line px-1.5 text-[10px] sm:inline">
-              ⌘K
-            </kbd>
-          </button>
-          <div className="ml-auto flex items-center gap-1.5">
-            <div className="hidden md:block">
-              <BusinessMenu />
-            </div>
-            <Link
-              href="/engine"
-              aria-label="New objective"
-              title="New objective"
-              className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand px-2.5 text-sm font-semibold text-brand-fg shadow-[var(--shadow-glow)] transition hover:bg-brand-hover sm:flex xl:px-3.5"
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open menu"
+              className="flex size-9 items-center justify-center rounded-xl text-fg-muted hover:bg-surface-2 lg:hidden"
             >
-              <Plus className="size-4" />
-              <span className="hidden xl:inline">New objective</span>
-            </Link>
-            <ThemeToggle />
-            <Notifications />
-            <UserMenu />
-          </div>
-        </header>
-        <AnimatePresence mode="wait">
-          <motion.main
-            key={pathname}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto w-full max-w-[1400px]"
-          >
-            {children}
-          </motion.main>
-        </AnimatePresence>
+              <Menu className="size-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              className="flex h-9 w-full max-w-sm items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm text-fg-subtle transition hover:border-line-strong"
+            >
+              <Search className="size-4" />
+              <span className="flex-1 text-left">Search…</span>
+              <kbd className="hidden rounded-md border border-line px-1.5 text-[10px] sm:inline">
+                ⌘K
+              </kbd>
+            </button>
+            <div className="ml-auto flex items-center gap-1.5">
+              {platform ? (
+                <PlatformActions />
+              ) : (
+                <>
+                  <div className="hidden md:block">
+                    <BusinessMenu />
+                  </div>
+                  <Link
+                    href="/engine"
+                    aria-label="New objective"
+                    title="New objective"
+                    className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand px-2.5 text-sm font-semibold text-brand-fg shadow-[var(--shadow-glow)] transition hover:bg-brand-hover sm:flex xl:px-3.5"
+                  >
+                    <Plus className="size-4" />
+                    <span className="hidden xl:inline">New objective</span>
+                  </Link>
+                </>
+              )}
+              <ThemeToggle />
+              {!platform && <Notifications />}
+              <UserMenu />
+            </div>
+          </header>
+          <AnimatePresence mode="wait">
+            <motion.main
+              key={pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="mx-auto w-full max-w-[1400px]"
+            >
+              {children}
+            </motion.main>
+          </AnimatePresence>
+        </div>
+        <CommandMenu open={commandOpen} onClose={() => setCommandOpen(false)} />
       </div>
-      <CommandMenu open={commandOpen} onClose={() => setCommandOpen(false)} />
-    </div>
+    </VariantContext.Provider>
   );
 }

@@ -1,5 +1,11 @@
 import {
+  Activity,
+  Building2,
+  ClipboardCheck,
   Inbox,
+  LayoutGrid,
+  PlusCircle,
+  Wrench,
   LayoutDashboard,
   MessagesSquare,
   Package,
@@ -78,3 +84,37 @@ export function isActive(item: NavItem, pathname: string): boolean {
 }
 
 export const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
+
+// ---------------------------------------------------------------------------
+// Platform (Camluk staff) navigation
+
+const PLATFORM_BASE: Array<{ label: string; items: NavItem[] }> = [
+  {
+    label: "Platform",
+    items: [
+      { label: "Overview", href: "/admin", icon: LayoutGrid, exact: true },
+      { label: "Businesses", href: "/admin/businesses", icon: Building2, exact: true },
+      { label: "Create business", href: "/admin/businesses/new", icon: PlusCircle, exact: true },
+    ],
+  },
+];
+
+const BUSINESS_ID = /^\/admin\/businesses\/([0-9a-f-]{36})(?:\/|$)/i;
+
+/** Platform navigation; inside a business it adds that business's own pages. */
+export function platformNavGroups(pathname: string): Array<{ label: string; items: NavItem[] }> {
+  const match = pathname.match(BUSINESS_ID);
+  if (!match) return PLATFORM_BASE;
+  const base = `/admin/businesses/${match[1]}`;
+  return [
+    ...PLATFORM_BASE,
+    {
+      label: "This business",
+      items: [
+        { label: "Business overview", href: base, icon: Activity, exact: true },
+        { label: "Configuration", href: `${base}/configuration`, icon: Wrench, exact: true },
+        { label: "Onboarding", href: `${base}/onboarding`, icon: ClipboardCheck, exact: true },
+      ],
+    },
+  ];
+}

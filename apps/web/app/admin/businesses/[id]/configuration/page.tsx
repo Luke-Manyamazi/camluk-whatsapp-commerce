@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import BusinessHeader from "@/components/admin/business-header";
 import { errorMessage } from "@/lib/query";
 
 type Rule = {
@@ -29,7 +29,7 @@ type Channel = {
 };
 
 const input =
-  "mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2.5 text-sm text-fg outline-none focus:border-brand";
+  "mt-1 w-full rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15";
 
 export default function BusinessConfigurationPage() {
   const { id } = useParams<{ id: string }>();
@@ -215,20 +215,9 @@ export default function BusinessConfigurationPage() {
   }
 
   return (
-    <div>
-      <header className="border-b border-line bg-surface/80 px-5 py-5 sm:px-8">
-        <div className="mx-auto max-w-6xl">
-          <Link href={`/admin/businesses/${id}`} className="text-xs text-fg-muted hover:text-fg">
-            ← Business
-          </Link>
-          <h1 className="mt-3 text-2xl font-bold">Camluk-managed configuration</h1>
-          <p className="mt-1 text-sm text-fg-muted">
-            Technical automation and WhatsApp configuration for this tenant. Business users do not
-            need access to these controls.
-          </p>
-        </div>
-      </header>
-      <div className="mx-auto max-w-6xl space-y-6 p-5 sm:p-8">
+    <div className="space-y-6 p-4 md:p-8">
+      <BusinessHeader id={id} />
+      <div className="space-y-6">
         {(error || message) && (
           <div
             className={`rounded-xl border px-4 py-3 text-sm ${error ? "border-danger/20 bg-danger/10 text-danger" : "border-success/20 bg-success/10 text-success"}`}
