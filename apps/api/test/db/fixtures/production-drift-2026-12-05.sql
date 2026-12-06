@@ -38,14 +38,6 @@ alter table public.leads enable row level security;
 alter table public.whatsapp_channels enable row level security;
 alter table public.platform_admins enable row level security;
 
--- Another application's table in the shared project: RLS off, readable by anon.
-create table public.auth_users (
-    id integer primary key,
-    email text not null,
-    password_hash text not null
-);
-grant select on public.auth_users to anon, authenticated;
-
 -- Representative data that must survive the migrations untouched.
 insert into public.businesses (id, name, slug) values
   ('11111111-1111-4111-8111-111111111111', 'Camluk Technologies', 'camluk');
@@ -58,4 +50,3 @@ insert into public.messages (conversation_id, direction, content, external_messa
 insert into public.whatsapp_channels (business_id, name, phone_number_id, access_token_encrypted, status) values
   ('11111111-1111-4111-8111-111111111111', 'Main line', '1234567890', null, 'active'),
   ('11111111-1111-4111-8111-111111111111', 'Old line', '1234567891', null, 'inactive');
-insert into public.auth_users (id, email, password_hash) values (1, 'farmer@example.com', 'hash');
