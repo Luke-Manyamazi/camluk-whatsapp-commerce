@@ -120,3 +120,47 @@ export function testToolRegistry(db: pg.Pool, overrides: Partial<ToolDependencie
     },
   });
 }
+
+/**
+ * Links a researched prospect (evidence + generic email contact) to an objective, as if
+ * the research step had found it, so later steps (qualify, match, pitch, propose) have
+ * real input without network access.
+ */
+export async function seedResearchedProspect(
+  db: pg.Pool | pg.Client,
+  businessId: string,
+  objectiveId: string,
+  name = "Acme Hardware",
+): Promise<{ prospectId: string; evidenceId: string; contactId: string }> {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  const prospect = await db.query<{ id: string }>(
+    `insert into public.prospect_companies
+       (business_id, name, normalized_name, primary_domain, website_url, status, source, profile)
+     values ($1, $2, lower($2), $3, $4, 'researched', 'manual',
+             jsonb_build_object('summary', 'Hardware supplier in Harare; customers order by phone or WhatsApp.'))
+     returning id`,
+    [businessId, name, `${slug}.co.zw`, `https://${slug}.co.zw/`],
+  );
+  const prospectId = prospect.rows[0].id;
+  const evidence = await db.query<{ id: string }>(
+    `insert into public.prospect_evidence
+       (business_id, prospect_company_id, source_url, http_status, robots_allowed, excerpt)
+     values ($1, $2, $3, 200, true, 'Call or WhatsApp us to order.') returning id`,
+    [businessId, prospectId, `https://${slug}.co.zw/`],
+  );
+  const contact = await db.query<{ id: string }>(
+    `insert into public.prospect_contacts
+       (business_id, prospect_company_id, email, email_type, source_evidence_id)
+     values ($1, $2, $3, 'generic', $4) returning id`,
+    [businessId, prospectId, `info@${slug}.co.zw`, evidence.rows[0].id],
+  );
+  await db.query(
+    `insert into public.objective_prospects (business_id, objective_id, prospect_company_id)
+     values ($1, $2, $3)`,
+    [businessId, objectiveId, prospectId],
+  );
+  return { prospectId, evidenceId: evidence.rows[0].id, contactId: contact.rows[0].id };
+}

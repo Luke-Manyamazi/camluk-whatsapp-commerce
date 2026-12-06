@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { createApprovalRequest } from "../governance/approvals.js";
 import { recordTaskEvent } from "../governance/audit.js";
 import type { Queryable } from "../db.js";
 import { createDiscoveryProvider, type DiscoveryProvider } from "../research/discovery.js";
@@ -12,6 +11,7 @@ import {
   prospectsUpdateProfile,
   webFetch,
 } from "./research.js";
+import { campaignPropose, pitchesDraft, prospectsMatchOffer, prospectsScore } from "./growth.js";
 import { ToolRegistry, type ToolHandler } from "./types.js";
 
 /** services.list — the business's active offerings (source of truth for matching). */
@@ -51,39 +51,6 @@ export const reportsWrite: ToolHandler<z.infer<typeof reportInput>, unknown> = {
   },
 };
 
-const proposalInput = z
-  .object({
-    summary: z.string().trim().min(1).max(2000),
-    proposal: z.record(z.string(), z.unknown()),
-  })
-  .strict();
-
-/**
- * campaign.propose — asks a human to approve a campaign. It never sends anything; the
- * approval is bound to the exact proposal by its hash (ADR-0003).
- */
-export const campaignPropose: ToolHandler<z.infer<typeof proposalInput>, unknown> = {
-  key: "campaign.propose",
-  description:
-    "Propose a campaign (audience, offering, limits, schedule) for human approval. Does not send anything.",
-  riskClass: "internal_write",
-  input: proposalInput,
-  async run(context, input) {
-    const approval = await createApprovalRequest(context.db, {
-      businessId: context.businessId,
-      objectiveId: context.objectiveId,
-      taskId: context.taskId,
-      actionType: "campaign_launch",
-      riskClass: "external_write",
-      requiredRole: "admin",
-      summary: input.summary,
-      payload: input.proposal,
-      requestedByAgent: context.agentKey,
-    });
-    return { approvalId: approval.id, status: approval.status };
-  },
-};
-
 export interface ToolDependencies {
   fetcher: SafeFetcher;
   discovery: DiscoveryProvider;
@@ -100,7 +67,10 @@ export function createBuiltinToolRegistry(deps: ToolDependencies): ToolRegistry 
     .register(prospectsCreateCandidate)
     .register(prospectsFindDuplicates)
     .register(prospectsList)
-    .register(prospectsUpdateProfile);
+    .register(prospectsUpdateProfile)
+    .register(prospectsScore)
+    .register(prospectsMatchOffer)
+    .register(pitchesDraft);
 }
 
 /** Production wiring: the safe fetcher on the engine pool and discovery from env. */

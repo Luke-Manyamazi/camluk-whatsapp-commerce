@@ -8,7 +8,12 @@ import type { AuthenticatedRequest, BusinessRole } from "../../src/middleware/au
 import { createEngineRouter } from "../../src/routes/engine.js";
 import { DemoModelProvider } from "../../src/engine/models/fake.js";
 import { EngineWorker } from "../../src/engine/queue/worker.js";
-import { createMigratedDatabase, dropDatabase, poolFor } from "./harness.js";
+import {
+  createMigratedDatabase,
+  dropDatabase,
+  poolFor,
+  seedResearchedProspect,
+} from "./harness.js";
 import { testToolRegistry } from "./harness.js";
 
 // HTTP-level tenant isolation and role checks for /api/engine. Authentication is a test
@@ -63,6 +68,10 @@ before(async () => {
   await admin.query(
     `insert into public.businesses (id, name, slug) values ($1, 'A', 'routes-a'), ($2, 'B', 'routes-b')`,
     [A, B],
+  );
+  await admin.query(
+    `insert into public.services (business_id, name, category) values ($1, 'Business Software', 'business-software')`,
+    [A],
   );
   const app = express();
   app.use(express.json());
@@ -131,6 +140,7 @@ describe("objectives and approvals across two businesses", () => {
     assert.equal(created.status, 201);
     objectiveId = created.body.objective.id;
     assert.equal(created.body.objective.business_id, A);
+    await seedResearchedProspect(pool, A, objectiveId);
 
     await new EngineWorker({
       db: pool,
@@ -142,7 +152,7 @@ describe("objectives and approvals across two businesses", () => {
     const detail = await call(users.memberA, "GET", `/api/engine/objectives/${objectiveId}`);
     assert.equal(detail.status, 200);
     assert.equal(detail.body.objective.status, "awaiting_approval");
-    assert.equal(detail.body.tasks.length, 3);
+    assert.equal(detail.body.tasks.length, 5);
     approvalId = detail.body.approvals[0].id;
   });
 

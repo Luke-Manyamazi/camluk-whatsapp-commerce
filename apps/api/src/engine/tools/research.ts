@@ -182,11 +182,26 @@ export const prospectsList: ToolHandler<z.infer<typeof listInput>, unknown> = {
   input: listInput,
   async run(context, input) {
     const { rows } = await context.db.query(
-      `select p.id, p.name, p.primary_domain, p.city, p.industry, p.status, p.profile,
-              (select count(*)::int from public.prospect_evidence e
-                where e.business_id = p.business_id and e.prospect_company_id = p.id) as evidence_count,
-              (select count(*)::int from public.prospect_contacts c
-                where c.business_id = p.business_id and c.prospect_company_id = p.id) as contact_count
+      `select p.id, p.name, p.primary_domain, p.city, p.industry, p.status,
+              p.profile->>'summary' as summary, p.profile->'needSignals' as need_signals,
+              (select coalesce(json_agg(json_build_object('id', e.id, 'url', e.source_url, 'title', e.extracted_fields->>'title') order by e.fetched_at desc), '[]')
+                 from public.prospect_evidence e
+                where e.business_id = p.business_id and e.prospect_company_id = p.id) as evidence,
+              (select coalesce(json_agg(json_build_object('id', c.id, 'email', c.email, 'emailType', c.email_type, 'phone', c.phone)), '[]')
+                 from public.prospect_contacts c
+                where c.business_id = p.business_id and c.prospect_company_id = p.id) as contacts,
+              (select json_build_object('score', ps.score, 'explanation', ps.criteria->'explanation')
+                 from public.prospect_scores ps
+                where ps.business_id = p.business_id and ps.prospect_company_id = p.id
+                order by ps.created_at desc limit 1) as latest_score,
+              (select json_build_object('serviceId', m.service_id, 'service', s.name, 'rationale', m.rationale)
+                 from public.prospect_offer_matches m
+                 join public.services s on s.business_id = m.business_id and s.id = m.service_id
+                where m.business_id = p.business_id and m.prospect_company_id = p.id
+                order by m.created_at desc limit 1) as offer_match,
+              exists (select 1 from public.pitch_drafts d
+                       where d.business_id = p.business_id and d.prospect_company_id = p.id
+                         and d.objective_id = op.objective_id and d.status in ('draft', 'proposed')) as has_pitch
          from public.prospect_companies p
          join public.objective_prospects op
            on op.business_id = p.business_id and op.prospect_company_id = p.id

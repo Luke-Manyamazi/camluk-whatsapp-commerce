@@ -153,7 +153,7 @@ test("an objective discovers, deduplicates, researches with evidence and then pr
   assert.deepEqual(
     prospects.rows.map((row) => [row.name, row.status]),
     [
-      ["Acme Hardware", "researched"],
+      ["Acme Hardware", "qualified"],
       ["Bravo Clinic", "candidate"],
       ["Charlie Salon", "candidate"],
     ],
@@ -177,7 +177,9 @@ test("an objective discovers, deduplicates, researches with evidence and then pr
       "market_researcher:succeeded",
       "web_researcher:succeeded",
       "web_researcher:succeeded",
+      "qualifier:succeeded",
       "solution_matcher:succeeded",
+      "copywriter:succeeded",
       "outreach_manager:succeeded",
     ],
   );
@@ -232,6 +234,25 @@ test("an objective discovers, deduplicates, researches with evidence and then pr
     [objective.id],
   );
   assert.equal(outreach.rowCount, 0);
+
+  // Explained score, a real offering, an evidence-cited pitch and a one-recipient campaign.
+  const score = await pool.query<{ score: number; criteria: { explanation: string[] } }>(
+    `select s.score, s.criteria from public.prospect_scores s
+       join public.prospect_companies p on p.id = s.prospect_company_id
+      where p.primary_domain = 'acme.test.zw'`,
+  );
+  assert.ok(score.rows[0].score >= 60, `score ${score.rows[0].score}`);
+  assert.ok(score.rows[0].criteria.explanation.some((line) => line.includes("whatsapp")));
+  const approval = await pool.query<{ payload: { recipients: Array<Record<string, unknown>> } }>(
+    `select payload from public.approval_requests where objective_id = $1 and status = 'pending'`,
+    [objective.id],
+  );
+  const recipients = approval.rows[0].payload.recipients;
+  assert.equal(recipients.length, 1);
+  assert.equal(recipients[0].company, "Acme Hardware");
+  assert.equal(recipients[0].email, "info@acme.test.zw");
+  assert.equal(recipients[0].service, "AI & Automation");
+  assert.match(String(recipients[0].body), /WhatsApp/);
 
   const status = await pool.query("select status from public.objectives where id = $1", [
     objective.id,
