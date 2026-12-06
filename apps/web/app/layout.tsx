@@ -9,7 +9,7 @@ import { QueryProvider } from "@/lib/query";
 
 export const metadata: Metadata = {
   title: {
-    default: "EzGro BusinessOS: WhatsApp sales, CRM and AI growth for African businesses",
+    default: "EzGro BusinessOS: WhatsApp sales, CRM and AI growth for growing businesses",
     template: "%s · EzGro BusinessOS",
   },
   description:

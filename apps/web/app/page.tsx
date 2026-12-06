@@ -17,6 +17,7 @@ import {
   MessageCircle,
   MessagesSquare,
   PenLine,
+  Phone,
   Play,
   Radar,
   Send,
@@ -33,7 +34,9 @@ import { ThemeToggle } from "@/components/shell/theme";
 import { cn } from "@/lib/cn";
 
 const WHATSAPP =
-  "https://wa.me/27621071140?text=Hi%2C%20I%27d%20like%20to%20know%20more%20about%20EzGro%20BusinessOS";
+  "https://wa.me/263718604286?text=Hi%2C%20I%27d%20like%20to%20know%20more%20about%20EzGro%20BusinessOS";
+const PHONE = "tel:+263718604286";
+const PHONE_LABEL = "+263 71 860 4286";
 const EMAIL = "mailto:info@camluk.co.za?subject=EzGro%20BusinessOS";
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -403,7 +406,7 @@ function Hero() {
         >
           {[
             "No login needed for the demo",
-            "Built for Zimbabwe & South Africa",
+            "Setup and onboarding included",
             "Light and dark mode",
           ].map((item) => (
             <li key={item} className="flex items-center gap-1.5">
@@ -832,10 +835,6 @@ const FAQS = [
     "Public business listings and each company's own website. The engine respects robots.txt, keeps evidence for what it finds, and only uses business contact details.",
   ],
   [
-    "Which countries do you support?",
-    "We work with businesses across Zimbabwe and South Africa, and the wider Southern African region.",
-  ],
-  [
     "Can I try it before talking to sales?",
     "Yes. The live demo runs the real product on sample data, with no account or credit card needed.",
   ],
@@ -843,10 +842,7 @@ const FAQS = [
     "How much does it cost?",
     "We're in early access and running EzGro BusinessOS on our own business first. Plans and prices will be published at public launch. Join early access and we'll be in touch.",
   ],
-  [
-    "Who makes EzGro BusinessOS?",
-    "EzGro BusinessOS is a product of Camluk Technologies, a technology company serving businesses across Zimbabwe and South Africa.",
-  ],
+  ["Who makes EzGro BusinessOS?", "EzGro BusinessOS is a product of Camluk Technologies."],
 ];
 
 function Faq() {
@@ -924,6 +920,12 @@ function Contact() {
               <MessageCircle className="size-4" /> WhatsApp us
             </a>
             <a
+              href={PHONE}
+              className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/20 px-6 text-[15px] font-semibold text-white transition hover:bg-white/10"
+            >
+              <Phone className="size-4" /> Call {PHONE_LABEL}
+            </a>
+            <a
               href={EMAIL}
               className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/20 px-6 text-[15px] font-semibold text-white transition hover:bg-white/10"
             >
@@ -943,7 +945,7 @@ function Footer() {
         <div>
           <Logo />
           <p className="mt-3 max-w-xs text-sm text-fg-muted">
-            WhatsApp sales, CRM and AI growth for businesses in Zimbabwe and South Africa.
+            WhatsApp sales, CRM and AI growth for growing businesses.
           </p>
           <p className="mt-2 text-xs font-semibold text-fg-subtle">
             A product of Camluk Technologies
@@ -965,6 +967,12 @@ function Footer() {
           <Link href="/login" className="hover:text-fg">
             Sign in
           </Link>
+          <a href={WHATSAPP} target="_blank" rel="noreferrer" className="hover:text-fg">
+            WhatsApp
+          </a>
+          <a href={PHONE} className="hover:text-fg">
+            {PHONE_LABEL}
+          </a>
           <a href="https://camluk.co.za" className="hover:text-fg">
             camluk.co.za
           </a>
