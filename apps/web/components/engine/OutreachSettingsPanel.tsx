@@ -94,7 +94,7 @@ function Form({
               value={form.testRecipient ?? ""}
               onChange={(e) => set("testRecipient", e.target.value)}
               className="mt-1 w-full rounded-xl border border-line-strong bg-surface px-3 py-2"
-              placeholder="you@camluk.co.za"
+              placeholder="you@yourbusiness.co.zw"
             />
           </label>
           <label className="block text-sm">
