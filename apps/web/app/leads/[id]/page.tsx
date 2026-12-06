@@ -1,4 +1,6 @@
 "use client";
+
+import { SERVICE_CATEGORY_OPTIONS } from "@/lib/service-categories";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Sidebar from "../../../components/Sidebar";
@@ -193,10 +195,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                             className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm"
                           >
                             <option value="">Not specified</option>
-                            <option value="web-development">Web Development</option>
-                            <option value="business-software">Business Software</option>
-                            <option value="ai-automation">AI & Automation</option>
-                            <option value="cloud-deployment">Cloud & Deployment</option>
+                            {SERVICE_CATEGORY_OPTIONS.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
                           </select>
                         </div>
                         <button

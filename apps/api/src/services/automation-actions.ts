@@ -13,45 +13,18 @@ export interface AutomationActionResult {
   actionType: string | null;
   result: Record<string, unknown>;
 }
+import {
+  inferServiceCategory,
+  isServiceCategory,
+  type ServiceCategory,
+} from "./service-categories.js";
 const leadStatuses = ["new", "qualified", "contacted", "converted", "lost"] as const;
-const serviceCategories = [
-  "general",
-  "web-development",
-  "business-software",
-  "ai-automation",
-  "cloud-deployment",
-] as const;
-type ServiceCategory = (typeof serviceCategories)[number];
-function inferServiceCategory(inputText: string): Exclude<ServiceCategory, "general"> | null {
-  const text = inputText.toLowerCase();
-  if (
-    /\b(website|web site|websites|web design|web development|online store|ecommerce|e-commerce)\b/.test(
-      text,
-    )
-  )
-    return "web-development";
-  if (
-    /\b(software|system|pos|point of sale|inventory|stock system|booking system|school management|business system)\b/.test(
-      text,
-    )
-  )
-    return "business-software";
-  if (/\b(ai|artificial intelligence|automation|automate|chatbot|workflow automation)\b/.test(text))
-    return "ai-automation";
-  if (/\b(aws|cloud|deployment|deploy|hosting|server|cloudfront|s3)\b/.test(text))
-    return "cloud-deployment";
-  return null;
-}
 function resolveServiceCategory(match: AutomationMatchResult, inputText: string): ServiceCategory {
   const configured =
     typeof match.actionConfig.serviceCategory === "string"
       ? match.actionConfig.serviceCategory.trim()
       : "";
-  if (
-    configured &&
-    configured !== "general" &&
-    serviceCategories.includes(configured as ServiceCategory)
-  )
+  if (configured && configured !== "general" && isServiceCategory(configured))
     return configured as ServiceCategory;
   return inferServiceCategory(inputText) ?? "general";
 }

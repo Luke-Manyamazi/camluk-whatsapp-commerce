@@ -1,5 +1,7 @@
 "use client";
 
+import { serviceCategoryLabel } from "@/lib/service-categories";
+
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, getActiveBusinessId } from "@/lib/api";
@@ -71,13 +73,7 @@ const navigation = [
 function formatDate(date: string) {
   return new Date(date).toLocaleString();
 }
-function formatServiceCategory(category: string | null) {
-  if (!category) return "Not specified";
-  return category
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
+const formatServiceCategory = serviceCategoryLabel;
 function getStatusClass(status: string) {
   switch (status) {
     case "open":
