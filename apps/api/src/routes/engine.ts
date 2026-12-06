@@ -7,6 +7,7 @@ import { EngineError } from "../engine/db.js";
 import { decideApproval } from "../engine/governance/approvals.js";
 import { recordAudit } from "../engine/governance/audit.js";
 import { applyApprovalToObjective, createObjective } from "../engine/orchestrator.js";
+import { normalizeDomain } from "../engine/research/normalize.js";
 
 export interface EngineRouterOptions {
   /** Returns the engine pool; throws if the engine is not configured. */
@@ -46,6 +47,12 @@ const decisionBody = z
   .object({
     decision: z.enum(["approved", "rejected"]),
     note: z.string().trim().max(2000).optional(),
+  })
+  .strict();
+const blockedDomainBody = z
+  .object({
+    domain: z.string().trim().min(3).max(255),
+    reason: z.string().trim().max(500).optional(),
   })
   .strict();
 const agentConfigBody = z
@@ -262,6 +269,148 @@ export function createEngineRouter(options: EngineRouterOptions): Router {
       res.json({ approval });
     } catch (error) {
       sendError(res, error, "Failed to record the decision.");
+    }
+  });
+
+  router.get("/prospects", async (req: AuthenticatedRequest, res) => {
+    const objectiveId = req.query.objectiveId ? idParam(req.query.objectiveId) : null;
+    if (req.query.objectiveId && !objectiveId) return res.json({ prospects: [] });
+    const status = typeof req.query.status === "string" ? req.query.status : null;
+    try {
+      const { rows } = await db().query(
+        `select p.id, p.name, p.primary_domain, p.website_url, p.city, p.industry, p.status,
+                p.source, p.profile->>'summary' as summary, p.created_at,
+                (select count(*)::int from public.prospect_evidence e
+                  where e.business_id = p.business_id and e.prospect_company_id = p.id) as evidence_count,
+                (select count(*)::int from public.prospect_contacts c
+                  where c.business_id = p.business_id and c.prospect_company_id = p.id) as contact_count
+           from public.prospect_companies p
+          where p.business_id = $1
+            and ($2::uuid is null or exists (
+                  select 1 from public.objective_prospects op
+                   where op.business_id = p.business_id and op.prospect_company_id = p.id
+                     and op.objective_id = $2))
+            and ($3::text is null or p.status = $3)
+          order by p.created_at desc
+          limit 200`,
+        [req.auth!.businessId, objectiveId, status],
+      );
+      res.json({ prospects: rows });
+    } catch (error) {
+      sendError(res, error, "Failed to load prospects.");
+    }
+  });
+
+  router.get("/prospects/:id", async (req: AuthenticatedRequest, res) => {
+    const id = idParam(req.params.id);
+    if (!id) return res.status(404).json({ message: "Prospect not found." });
+    try {
+      const businessId = req.auth!.businessId;
+      const prospect = await db().query(
+        "select * from public.prospect_companies where business_id = $1 and id = $2",
+        [businessId, id],
+      );
+      if (!prospect.rows[0]) return res.status(404).json({ message: "Prospect not found." });
+      const [evidence, contacts, objectives] = await Promise.all([
+        db().query(
+          `select id, source_url, fetched_at, http_status, robots_allowed, excerpt, extracted_fields
+             from public.prospect_evidence where business_id = $1 and prospect_company_id = $2
+            order by fetched_at desc limit 50`,
+          [businessId, id],
+        ),
+        db().query(
+          `select id, name, role, email, email_type, phone, source_evidence_id, lawful_basis,
+                  retention_until
+             from public.prospect_contacts where business_id = $1 and prospect_company_id = $2
+            order by created_at`,
+          [businessId, id],
+        ),
+        db().query(
+          `select o.id, o.text, o.status from public.objective_prospects op
+             join public.objectives o on o.business_id = op.business_id and o.id = op.objective_id
+            where op.business_id = $1 and op.prospect_company_id = $2
+            order by o.created_at desc`,
+          [businessId, id],
+        ),
+      ]);
+      res.json({
+        prospect: prospect.rows[0],
+        evidence: evidence.rows,
+        contacts: contacts.rows,
+        objectives: objectives.rows,
+      });
+    } catch (error) {
+      sendError(res, error, "Failed to load prospect.");
+    }
+  });
+
+  router.get("/blocked-domains", async (req: AuthenticatedRequest, res) => {
+    try {
+      const { rows } = await db().query(
+        `select domain, reason, created_at from public.crawl_blocked_domains
+          where business_id = $1 order by domain`,
+        [req.auth!.businessId],
+      );
+      res.json({ domains: rows });
+    } catch (error) {
+      sendError(res, error, "Failed to load blocked domains.");
+    }
+  });
+
+  router.post("/blocked-domains", async (req: AuthenticatedRequest, res) => {
+    if (!isManager(req)) {
+      return res.status(403).json({ message: "Only owners and admins can block domains." });
+    }
+    const body = blockedDomainBody.safeParse(req.body ?? {});
+    const domain = body.success ? normalizeDomain(body.data.domain) : null;
+    if (!body.success || !domain) return res.status(400).json({ message: "Enter a valid domain." });
+    try {
+      await db().query(
+        `insert into public.crawl_blocked_domains (business_id, domain, reason, created_by)
+         values ($1, $2, $3, $4)
+         on conflict (business_id, domain) do update set reason = excluded.reason`,
+        [req.auth!.businessId, domain, body.data.reason ?? null, req.auth!.userId],
+      );
+      await recordAudit(db(), {
+        businessId: req.auth!.businessId,
+        actorType: "user",
+        actorId: req.auth!.userId,
+        action: "crawl.domain_blocked",
+        targetType: "domain",
+        targetId: domain,
+        ip: ip(req),
+        metadata: { reason: body.data.reason ?? null },
+      });
+      res.status(201).json({ domain });
+    } catch (error) {
+      sendError(res, error, "Failed to block domain.");
+    }
+  });
+
+  router.delete("/blocked-domains/:domain", async (req: AuthenticatedRequest, res) => {
+    if (!isManager(req)) {
+      return res.status(403).json({ message: "Only owners and admins can unblock domains." });
+    }
+    const domain = normalizeDomain(String(req.params.domain));
+    if (!domain) return res.status(404).json({ message: "Domain not found." });
+    try {
+      const { rowCount } = await db().query(
+        "delete from public.crawl_blocked_domains where business_id = $1 and domain = $2",
+        [req.auth!.businessId, domain],
+      );
+      if (!rowCount) return res.status(404).json({ message: "Domain not found." });
+      await recordAudit(db(), {
+        businessId: req.auth!.businessId,
+        actorType: "user",
+        actorId: req.auth!.userId,
+        action: "crawl.domain_unblocked",
+        targetType: "domain",
+        targetId: domain,
+        ip: ip(req),
+      });
+      res.status(204).end();
+    } catch (error) {
+      sendError(res, error, "Failed to unblock domain.");
     }
   });
 

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { Queryable } from "../db.js";
-import type { RiskClass } from "../governance/policy.js";
+import type { PolicyInput, RiskClass } from "../governance/policy.js";
 
 /**
  * Built by the runtime, never by the model. Tools derive tenant context only from here.
@@ -19,6 +19,14 @@ export interface ToolHandler<Input = unknown, Output = unknown> {
   readonly riskClass: RiskClass;
   readonly input: z.ZodType<Input>;
   run(context: ExecutionContext, input: Input): Promise<Output>;
+  /**
+   * For tools that act outside the business (fetching, sending): gathers the facts the
+   * central policy needs (robots.txt, blocklists, campaign approval, suppression).
+   */
+  preflight?(
+    context: ExecutionContext,
+    input: Input,
+  ): Promise<Pick<PolicyInput, "fetch" | "outbound">>;
 }
 
 export class ToolRegistry {

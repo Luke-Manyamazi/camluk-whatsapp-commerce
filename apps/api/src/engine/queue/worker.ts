@@ -1,11 +1,11 @@
 import crypto from "node:crypto";
 import type pg from "pg";
 import { loadEffectiveAgent } from "../agents/registry.js";
-import { EngineError } from "../db.js";
+import { EngineError, withTransaction } from "../db.js";
 import { createApprovalRequest } from "../governance/approvals.js";
 import { recordTaskEvent } from "../governance/audit.js";
 import type { ModelProvider } from "../models/types.js";
-import { refreshObjectiveStatus } from "../orchestrator.js";
+import { onTaskSucceeded, refreshObjectiveStatus } from "../orchestrator.js";
 import { runAgent } from "../runtime/agent-runtime.js";
 import type { ToolRegistry } from "../tools/types.js";
 
@@ -161,30 +161,35 @@ export class EngineWorker {
         },
       });
 
-      const finished = await db.query(
-        `update public.agent_tasks
-            set status = 'succeeded', output = $4, cost_tokens = $5, config_version = $6,
-                finished_at = now(), lease_owner = null, lease_expires_at = null, error = null
-          where business_id = $1 and id = $2 and lease_owner = $3 and status = 'running'`,
-        [
-          task.business_id,
-          task.id,
-          this.workerId,
-          JSON.stringify(result),
-          result.tokens,
-          agent.configVersion,
-        ],
-      );
-      if (!finished.rowCount) {
-        this.log("lease lost before completion; result discarded", { taskId: task.id });
-        return;
-      }
-      await event("status_change", {
-        status: "succeeded",
-        tokens: result.tokens,
-        steps: result.steps,
+      // Completion, fan-out and status are one transaction (see onTaskSucceeded).
+      const completed = await withTransaction(db, async (client) => {
+        const finished = await client.query(
+          `update public.agent_tasks
+              set status = 'succeeded', output = $4, cost_tokens = $5, config_version = $6,
+                  finished_at = now(), lease_owner = null, lease_expires_at = null, error = null
+            where business_id = $1 and id = $2 and lease_owner = $3 and status = 'running'`,
+          [
+            task.business_id,
+            task.id,
+            this.workerId,
+            JSON.stringify(result),
+            result.tokens,
+            agent.configVersion,
+          ],
+        );
+        if (!finished.rowCount) return false;
+        await onTaskSucceeded(client, task);
+        await recordTaskEvent(client, task.business_id, task.id, "status_change", {
+          status: "succeeded",
+          tokens: result.tokens,
+          steps: result.steps,
+        });
+        await refreshObjectiveStatus(client, task.business_id, task.objective_id);
+        return true;
       });
-      await refreshObjectiveStatus(db, task.business_id, task.objective_id);
+      if (!completed) {
+        this.log("lease lost before completion; result discarded", { taskId: task.id });
+      }
     } catch (error) {
       await this.fail(task, error);
     } finally {
@@ -234,9 +239,19 @@ export class EngineWorker {
     const previous = rows
       .map((row) => `- ${row.title} (${row.agent_key}): ${row.output?.text ?? "(no summary)"}`)
       .join("\n");
+    const input = task.input as { prospectId?: string; prospectName?: string; website?: string };
+    const prospect = input.prospectId
+      ? [
+          `Prospect: ${input.prospectName ?? ""}`,
+          `Prospect ID: ${input.prospectId}`,
+          `Website: ${input.website ?? "(none)"}`,
+          "Fetch the website (and at most a few relevant pages such as contact or about), then record what the evidence shows with prospects.update_profile, citing evidenceIds.",
+        ].join("\n")
+      : "";
     return [
       `Objective: ${task.input.objective ?? ""}`,
       `Your task: ${task.title}`,
+      prospect,
       previous ? `Results from earlier steps:\n${previous}` : "",
     ]
       .filter(Boolean)

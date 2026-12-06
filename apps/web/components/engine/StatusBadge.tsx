@@ -12,6 +12,11 @@ const styles: Record<string, string> = {
   dead: "bg-red-500/10 text-red-300",
   rejected: "bg-red-500/10 text-red-300",
   cancelled: "bg-slate-500/10 text-slate-400",
+  candidate: "bg-slate-500/10 text-slate-300",
+  researched: "bg-blue-500/10 text-blue-300",
+  qualified: "bg-emerald-500/10 text-emerald-300",
+  disqualified: "bg-slate-500/10 text-slate-400",
+  converted: "bg-emerald-500/10 text-emerald-300",
   expired: "bg-slate-500/10 text-slate-400",
   superseded: "bg-slate-500/10 text-slate-400",
 };

@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { type Queryable, withTransaction } from "./db.js";
-import { recordAudit } from "./governance/audit.js";
+import { recordAudit, recordTaskEvent } from "./governance/audit.js";
 import type { ApprovalRequest } from "./governance/approvals.js";
 
 export interface PlanStep {
@@ -8,6 +8,11 @@ export interface PlanStep {
   agent: string;
   title: string;
   dependsOn: string[];
+  /**
+   * After this step succeeds, create one task per prospect it found (up to `max`), and
+   * make the `blocks` steps wait for all of them.
+   */
+  fanOut?: { agent: string; titlePrefix: string; blocks: string[]; max: number };
 }
 
 /**
@@ -19,8 +24,14 @@ export const GROWTH_PLAN_V1: PlanStep[] = [
   {
     step: "research",
     agent: "market_researcher",
-    title: "Identify target segments and opportunities",
+    title: "Identify target segments and find candidate businesses",
     dependsOn: [],
+    fanOut: {
+      agent: "web_researcher",
+      titlePrefix: "Research",
+      blocks: ["match"],
+      max: Number(process.env.ENGINE_MAX_PROSPECTS_PER_OBJECTIVE ?? 10),
+    },
   },
   {
     step: "match",
@@ -209,4 +220,81 @@ export async function applyApprovalToObjective(
       });
     }
   }
+}
+
+interface SucceededTask {
+  id: string;
+  business_id: string;
+  objective_id: string;
+  input: { step?: string };
+}
+
+/**
+ * Runs in the same transaction that marks a task succeeded, so steps that must wait for
+ * fan-out tasks can never be claimed before those tasks exist.
+ */
+export async function onTaskSucceeded(db: Queryable, task: SucceededTask): Promise<number> {
+  const { rows } = await db.query<{ plan: PlanStep[]; text: string }>(
+    "select plan, text from public.objectives where business_id = $1 and id = $2",
+    [task.business_id, task.objective_id],
+  );
+  const step = rows[0]?.plan.find((candidate) => candidate.step === task.input.step);
+  if (!step?.fanOut) return 0;
+  const { fanOut } = step;
+
+  const prospects = await db.query<{ id: string; name: string; website_url: string }>(
+    `select p.id, p.name, p.website_url
+       from public.objective_prospects op
+       join public.prospect_companies p
+         on p.business_id = op.business_id and p.id = op.prospect_company_id
+      where op.business_id = $1 and op.objective_id = $2
+        and p.website_url is not null and p.status = 'candidate'
+      order by op.created_at
+      limit $3`,
+    [task.business_id, task.objective_id, Math.max(0, fanOut.max)],
+  );
+
+  const created: string[] = [];
+  for (const prospect of prospects.rows) {
+    const inserted = await db.query<{ id: string }>(
+      `insert into public.agent_tasks
+         (business_id, objective_id, parent_task_id, agent_key, title, input, idempotency_key, depends_on)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
+       on conflict (business_id, idempotency_key) do nothing
+       returning id`,
+      [
+        task.business_id,
+        task.objective_id,
+        task.id,
+        fanOut.agent,
+        `${fanOut.titlePrefix} ${prospect.name}`.slice(0, 200),
+        JSON.stringify({
+          objective: rows[0].text,
+          step: "investigate",
+          prospectId: prospect.id,
+          prospectName: prospect.name,
+          website: prospect.website_url,
+        }),
+        `${task.objective_id}:investigate:${prospect.id}`,
+        [task.id],
+      ],
+    );
+    if (inserted.rows[0]) created.push(inserted.rows[0].id);
+  }
+
+  if (created.length) {
+    await db.query(
+      `update public.agent_tasks
+          set depends_on = depends_on || $3::uuid[]
+        where business_id = $1 and objective_id = $2 and status = 'queued'
+          and input->>'step' = any($4)`,
+      [task.business_id, task.objective_id, created, fanOut.blocks],
+    );
+  }
+  await recordTaskEvent(db, task.business_id, task.id, "delegation", {
+    agent: fanOut.agent,
+    tasksCreated: created.length,
+    prospectsConsidered: prospects.rowCount,
+  });
+  return created.length;
 }

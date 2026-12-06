@@ -11,8 +11,8 @@ import { DemoModelProvider } from "../../src/engine/models/fake.js";
 import type { ModelProvider } from "../../src/engine/models/types.js";
 import { applyApprovalToObjective, createObjective } from "../../src/engine/orchestrator.js";
 import { EngineWorker } from "../../src/engine/queue/worker.js";
-import { createBuiltinToolRegistry } from "../../src/engine/tools/builtin.js";
 import { createMigratedDatabase, dropDatabase, poolFor } from "./harness.js";
+import { testToolRegistry } from "./harness.js";
 
 // End-to-end Milestone 1 flow against a real database, using the deterministic demo
 // model: objective → plan → tasks → agents → tools → policy → approval → decision.
@@ -33,7 +33,7 @@ function worker(provider: ModelProvider = new DemoModelProvider()) {
   return new EngineWorker({
     db: pool,
     provider,
-    registry: createBuiltinToolRegistry(),
+    registry: testToolRegistry(pool),
     workerId: "test-worker",
     log: () => undefined,
   });

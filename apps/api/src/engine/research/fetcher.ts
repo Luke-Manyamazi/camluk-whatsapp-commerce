@@ -49,6 +49,8 @@ export interface SafeFetcherOptions {
   isAllowedAddress?: (address: string) => boolean;
   /** Ports that may be fetched. Production: 80 and 443 only. */
   allowedPorts?: Set<string>;
+  /** Hostname resolution (system DNS by default). The address check applies either way. */
+  resolveHost?: HostResolver;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -70,9 +72,22 @@ type LookupCallback = (
  * DNS lookup for outbound sockets that fails unless every resolved address is allowed.
  * Used at connection time, which also covers DNS rebinding between check and connect.
  */
-export function createGuardedLookup(allowed: (address: string) => boolean) {
+export type HostResolver = (
+  hostname: string,
+  callback: (error: Error | null, addresses: Array<{ address: string; family: number }>) => void,
+) => void;
+
+const systemResolver: HostResolver = (hostname, callback) =>
+  dns.lookup(hostname, { all: true, family: 0 }, (error, addresses) =>
+    callback(error, addresses ?? []),
+  );
+
+export function createGuardedLookup(
+  allowed: (address: string) => boolean,
+  resolve: HostResolver = systemResolver,
+) {
   return (hostname: string, options: { all?: boolean }, callback: LookupCallback) => {
-    dns.lookup(hostname, { all: true, family: 0 }, (error, addresses) => {
+    resolve(hostname, (error, addresses) => {
       if (error) return callback(error, "", 0);
       const forbidden = addresses.find((entry) => !allowed(entry.address));
       if (forbidden || addresses.length === 0) {
@@ -103,13 +118,16 @@ export class SafeFetcher {
       robotsTtlMs: 24 * 60 * 60 * 1000,
       isAllowedAddress: isPublicAddress,
       allowedPorts: DEFAULT_PORTS,
+      resolveHost: systemResolver,
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       ...options,
     };
     // Every address a hostname resolves to is checked when the socket connects, so a
     // name that resolves to an internal address (or rebinds to one) is refused.
     this.dispatcher = new Agent({
-      connect: { lookup: createGuardedLookup(this.options.isAllowedAddress) },
+      connect: {
+        lookup: createGuardedLookup(this.options.isAllowedAddress, this.options.resolveHost),
+      },
     });
   }
 

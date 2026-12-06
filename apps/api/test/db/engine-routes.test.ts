@@ -8,8 +8,8 @@ import type { AuthenticatedRequest, BusinessRole } from "../../src/middleware/au
 import { createEngineRouter } from "../../src/routes/engine.js";
 import { DemoModelProvider } from "../../src/engine/models/fake.js";
 import { EngineWorker } from "../../src/engine/queue/worker.js";
-import { createBuiltinToolRegistry } from "../../src/engine/tools/builtin.js";
 import { createMigratedDatabase, dropDatabase, poolFor } from "./harness.js";
+import { testToolRegistry } from "./harness.js";
 
 // HTTP-level tenant isolation and role checks for /api/engine. Authentication is a test
 // stand-in that sets req.auth exactly as requireAuth does after verifying membership.
@@ -135,7 +135,7 @@ describe("objectives and approvals across two businesses", () => {
     await new EngineWorker({
       db: pool,
       provider: new DemoModelProvider(),
-      registry: createBuiltinToolRegistry(),
+      registry: testToolRegistry(pool),
       log: () => undefined,
     }).runUntilIdle();
 
@@ -245,4 +245,50 @@ test("agents: members can view but not configure; changes are versioned and prom
     [A],
   );
   assert.equal(audit.rows[0].n, 2);
+});
+
+test("prospects and evidence are scoped to the business; only managers manage the crawl blocklist", async () => {
+  const { rows } = await pool.query<{ id: string }>(
+    `insert into public.prospect_companies (business_id, name, normalized_name, primary_domain, source)
+     values ($1, 'Acme', 'acme', 'acme.co.zw', 'manual') returning id`,
+    [A],
+  );
+  const own = await call(users.memberA, "GET", `/api/engine/prospects/${rows[0].id}`);
+  assert.equal(own.status, 200);
+  assert.equal(own.body.prospect.name, "Acme");
+  assert.equal(
+    (await call(users.adminB, "GET", `/api/engine/prospects/${rows[0].id}`)).status,
+    404,
+  );
+  assert.deepEqual((await call(users.adminB, "GET", "/api/engine/prospects")).body.prospects, []);
+
+  assert.equal(
+    (await call(users.memberA, "POST", "/api/engine/blocked-domains", { domain: "example.co.zw" }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (await call(users.ownerA, "POST", "/api/engine/blocked-domains", { domain: "not a domain" }))
+      .status,
+    400,
+  );
+  const blocked = await call(users.ownerA, "POST", "/api/engine/blocked-domains", {
+    domain: "https://www.Example.co.zw/path",
+    reason: "Asked not to be contacted",
+  });
+  assert.deepEqual([blocked.status, blocked.body.domain], [201, "example.co.zw"]);
+  assert.deepEqual(
+    (await call(users.adminB, "GET", "/api/engine/blocked-domains")).body.domains,
+    [],
+  );
+  // Another business's admin cannot see or remove this business's entries.
+  assert.equal(
+    (await call(users.adminB, "DELETE", "/api/engine/blocked-domains/example.co.zw")).status,
+    404,
+  );
+  const removed = await fetch(`${base}/api/engine/blocked-domains/example.co.zw`, {
+    method: "DELETE",
+    headers: { "x-test-user": users.ownerA.id },
+  });
+  assert.equal(removed.status, 204);
 });

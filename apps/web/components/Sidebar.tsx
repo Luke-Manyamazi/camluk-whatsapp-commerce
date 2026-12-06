@@ -9,6 +9,7 @@ const navigation = [
   { label: "Services", href: "/services" },
   { label: "Automation", href: "/automation" },
   { label: "AI Engine", href: "/engine" },
+  { label: "Prospects", href: "/engine/prospects" },
   { label: "Approvals", href: "/engine/approvals" },
   { label: "Settings", href: "/settings" },
 ];
