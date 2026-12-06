@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { Activity, Building2, Check, Lock, ShieldCheck, Sparkles } from "lucide-react";
-import { CompanyLink, Logo } from "@/components/ui/logo";
+import { CompanyBadge, CompanyLink, Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/shell/theme";
 
 const POINTS = [
@@ -88,9 +88,12 @@ function StaffLayout({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-white/35">
-          © {new Date().getFullYear()} <CompanyLink /> · EzGro platform console · Internal use only
-        </p>
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <CompanyBadge inverted size="xs" />
+          <span className="text-[11px] text-white/35">
+            EzGro platform console · Internal use only
+          </span>
+        </div>
       </aside>
     </main>
   );
@@ -111,13 +114,11 @@ export default function AuthLayout({
         <div className="bg-gradient-brand absolute -left-32 -top-32 size-[28rem] rounded-full opacity-40 blur-[120px]" />
         <div className="bg-gradient-brand absolute -bottom-40 right-0 size-96 rounded-full opacity-25 blur-[120px]" />
         <div className="bg-grid absolute inset-0 opacity-[0.06] [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_70%)]" />
-        <div className="relative">
+        <div className="relative flex flex-col items-start">
           <Link href="/" aria-label="EzGro BusinessOS home">
             <Logo inverted />
           </Link>
-          <p className="mt-1 pl-[46px] text-[11px] text-white/50">
-            A product of <CompanyLink />
-          </p>
+          <CompanyBadge inverted size="xs" className="mt-3" />
         </div>
         <div className="relative my-auto max-w-md">
           <motion.h2

@@ -29,7 +29,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { COMPANY_URL, CompanyLink, Logo } from "@/components/ui/logo";
+import { COMPANY_URL, CompanyBadge, CompanyLink, Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/shell/theme";
 import { cn } from "@/lib/cn";
 
@@ -952,9 +952,7 @@ function Footer() {
           <p className="mt-3 max-w-xs text-sm text-fg-muted">
             WhatsApp sales, CRM and AI growth for growing businesses.
           </p>
-          <p className="mt-2 text-xs font-semibold text-fg-subtle">
-            A product of <CompanyLink />
-          </p>
+          <CompanyBadge className="mt-4" />
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-fg-muted">
           <a href="#features" className="hover:text-fg">
