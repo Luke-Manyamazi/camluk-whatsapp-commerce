@@ -81,59 +81,59 @@ function Form({
           Test mode: deliver every email to the test inbox instead of the prospect
         </label>
         {live && (
-          <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-200">
+          <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning">
             Live mode emails real prospects. Only the owner can save this. Make sure Camluk&apos;s
             data-protection obligations (POTRAZ) are covered first.
           </p>
         )}
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block text-sm">
-            <span className="text-slate-300">Test inbox</span>
+            <span className="text-fg-soft">Test inbox</span>
             <input
               type="email"
               value={form.testRecipient ?? ""}
               onChange={(e) => set("testRecipient", e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+              className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2"
               placeholder="you@camluk.co.za"
             />
           </label>
           <label className="block text-sm">
-            <span className="text-slate-300">Sender name (shown in every footer)</span>
+            <span className="text-fg-soft">Sender name (shown in every footer)</span>
             <input
               value={form.senderName}
               onChange={(e) => set("senderName", e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+              className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2"
               placeholder="Camluk Technologies"
             />
           </label>
           <label className="block text-sm md:col-span-2">
-            <span className="text-slate-300">Postal address (shown in every footer)</span>
+            <span className="text-fg-soft">Postal address (shown in every footer)</span>
             <input
               value={form.postalAddress}
               onChange={(e) => set("postalAddress", e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+              className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2"
             />
           </label>
           <label className="block text-sm">
-            <span className="text-slate-300">Send from (hour)</span>
+            <span className="text-fg-soft">Send from (hour)</span>
             <input
               type="number"
               min={0}
               max={23}
               value={form.windowStartHour}
               onChange={(e) => set("windowStartHour", Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+              className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2"
             />
           </label>
           <label className="block text-sm">
-            <span className="text-slate-300">Until (hour, {form.timezone})</span>
+            <span className="text-fg-soft">Until (hour, {form.timezone})</span>
             <input
               type="number"
               min={1}
               max={24}
               value={form.windowEndHour}
               onChange={(e) => set("windowEndHour", Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+              className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2"
             />
           </label>
         </div>
@@ -141,7 +141,7 @@ function Form({
           {DAYS.map((day, index) => (
             <label
               key={day}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-2 py-1"
+              className="flex items-center gap-1.5 rounded-lg border border-line-strong px-2 py-1"
             >
               <input
                 type="checkbox"
@@ -165,24 +165,24 @@ function Form({
           <button
             type="submit"
             disabled={save.isPending}
-            className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-950 disabled:opacity-50"
+            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-fg disabled:opacity-50"
           >
             {save.isPending ? "Saving…" : "Save outreach settings"}
           </button>
-          {save.isSuccess && <span className="text-sm text-emerald-300">Saved.</span>}
+          {save.isSuccess && <span className="text-sm text-success">Saved.</span>}
           {save.error && (
-            <span className="text-sm text-red-300">
+            <span className="text-sm text-danger">
               {errorMessage(save.error, "Unable to save.")}
             </span>
           )}
         </div>
       ) : (
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-fg-muted">
           Only owners and admins can change outreach settings.
         </p>
       )}
       {form.enabled && blockers.length > 0 && (
-        <p className="text-sm text-amber-200">Nothing will send yet: {blockers.join("; ")}.</p>
+        <p className="text-sm text-warning">Nothing will send yet: {blockers.join("; ")}.</p>
       )}
     </form>
   );
@@ -202,11 +202,11 @@ export default function OutreachSettingsPanel({ role }: { role: string | null })
         ? "test_mode"
         : "live";
   return (
-    <section className="max-w-3xl space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-5">
+    <section className="max-w-3xl space-y-4 rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold">Outreach</h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-fg-muted">
             Approved campaigns are sent within these hours and each campaign&apos;s daily limit.
             Every email carries the sender identity and an unsubscribe link.
           </p>
@@ -214,9 +214,9 @@ export default function OutreachSettingsPanel({ role }: { role: string | null })
         {state && <StatusBadge status={state} />}
       </div>
       {query.isPending ? (
-        <p className="text-sm text-slate-400">Loading…</p>
+        <p className="text-sm text-fg-muted">Loading…</p>
       ) : query.isError ? (
-        <p className="text-sm text-red-300">
+        <p className="text-sm text-danger">
           {errorMessage(query.error, "Unable to load outreach settings.")}
         </p>
       ) : (

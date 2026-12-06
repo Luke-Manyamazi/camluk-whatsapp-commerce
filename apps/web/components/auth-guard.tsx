@@ -1,20 +1,26 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabase";
+import { isDemoMode } from "@/lib/demo";
 
-const PUBLIC_PATHS = new Set(["/login", "/forgot-password", "/reset-password"]);
+const PUBLIC_PATHS = new Set(["/", "/demo", "/login", "/forgot-password", "/reset-password"]);
+
+const subscribeNoop = () => () => {};
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isPublicPath = PUBLIC_PATHS.has(pathname);
+  // The demo needs no account; it never touches real data (see lib/demo.ts). Read through
+  // useSyncExternalStore so the server render and hydration agree.
+  const demo = useSyncExternalStore(subscribeNoop, isDemoMode, () => false);
+  const isPublicPath = PUBLIC_PATHS.has(pathname) || demo;
   const [checking, setChecking] = useState(!isPublicPath);
 
   useEffect(() => {
     // Public pages render immediately (see the render branch below), so no state change is needed here.
-    if (PUBLIC_PATHS.has(pathname)) return;
+    if (PUBLIC_PATHS.has(pathname) || isDemoMode()) return;
 
     let active = true;
 
@@ -52,8 +58,8 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-400">
-      Checking authentication...
+    <main className="flex min-h-screen items-center justify-center bg-bg">
+      <span className="bg-gradient-brand size-10 animate-pulse rounded-2xl shadow-[var(--shadow-glow)]" />
     </main>
   );
 }

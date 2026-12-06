@@ -36,10 +36,10 @@ export default function ApprovalCard({
   const allowed = canApprove(role, approval.required_role);
 
   return (
-    <article className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+    <article className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">
+          <p className="text-xs uppercase tracking-wide text-fg-subtle">
             {approval.action_type.replace(/_/g, " ")} ·{" "}
             {AGENT_NAMES[approval.requested_by_agent ?? ""] ?? "System"} ·{" "}
             {formatDateTime(approval.created_at)}
@@ -48,7 +48,7 @@ export default function ApprovalCard({
           {showObjectiveLink && approval.objective_id && (
             <Link
               href={`/engine/objectives/${approval.objective_id}`}
-              className="mt-1 block text-sm text-blue-300 hover:underline"
+              className="mt-1 block text-sm text-info hover:underline"
             >
               {approval.objective_text ?? "View objective"}
             </Link>
@@ -60,9 +60,9 @@ export default function ApprovalCard({
       {isCampaignPayload(approval.payload) ? (
         <details
           open={approval.status === "pending"}
-          className="mt-4 rounded-lg border border-slate-800 bg-slate-900/40"
+          className="mt-4 rounded-lg border border-line bg-surface/40"
         >
-          <summary className="cursor-pointer px-4 py-2 text-sm text-slate-300">
+          <summary className="cursor-pointer px-4 py-2 text-sm text-fg-soft">
             Exactly what you are approving
           </summary>
           <div className="px-4 pb-4">
@@ -70,11 +70,11 @@ export default function ApprovalCard({
           </div>
         </details>
       ) : (
-        <details className="mt-4 rounded-lg border border-slate-800 bg-slate-950">
-          <summary className="cursor-pointer px-4 py-2 text-sm text-slate-300">
+        <details className="mt-4 rounded-lg border border-line bg-bg">
+          <summary className="cursor-pointer px-4 py-2 text-sm text-fg-soft">
             Exactly what you are approving
           </summary>
-          <pre className="max-h-80 overflow-auto px-4 pb-4 text-xs text-slate-300">
+          <pre className="max-h-80 overflow-auto px-4 pb-4 text-xs text-fg-soft">
             {JSON.stringify(approval.payload, null, 2)}
           </pre>
         </details>
@@ -88,32 +88,32 @@ export default function ApprovalCard({
               onChange={(event) => setNote(event.target.value)}
               maxLength={2000}
               placeholder="Optional note"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-slate-500"
+              className="w-full rounded-lg border border-line-strong bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
             />
             <div className="flex gap-3">
               <button
                 onClick={() => decide.mutate("approved")}
                 disabled={decide.isPending}
-                className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-brand-fg hover:bg-emerald-400 disabled:opacity-50"
               >
                 Approve
               </button>
               <button
                 onClick={() => decide.mutate("rejected")}
                 disabled={decide.isPending}
-                className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                className="rounded-lg border border-line-strong px-4 py-2 text-sm text-fg-soft hover:bg-surface-2 disabled:opacity-50"
               >
                 Reject
               </button>
             </div>
             {decide.error && (
-              <p className="text-sm text-red-300">
+              <p className="text-sm text-danger">
                 {errorMessage(decide.error, "Unable to record the decision.")}
               </p>
             )}
           </div>
         ) : (
-          <p className="mt-4 text-sm text-slate-400">
+          <p className="mt-4 text-sm text-fg-muted">
             Waiting for{" "}
             {approval.required_role === "owner" ? "the business owner" : "an owner or admin"} to
             decide.
@@ -121,7 +121,7 @@ export default function ApprovalCard({
         ))}
 
       {approval.decided_at && (
-        <p className="mt-3 text-sm text-slate-400">
+        <p className="mt-3 text-sm text-fg-muted">
           Decided {formatDateTime(approval.decided_at)}
           {approval.decision_note ? ` — “${approval.decision_note}”` : ""}
         </p>

@@ -1,26 +1,187 @@
 @import "tailwindcss";
 
+/* Dark mode follows a `dark` class on <html> (set before paint by the theme script). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Camluk design tokens. Components use these names (bg-surface, text-fg-muted,
+ * border-line, bg-brand …) instead of raw palette colours, so one set of classes
+ * works in light and dark.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f7f5f1;
+  --surface: #ffffff;
+  --surface-2: #f1eee8;
+  --surface-3: #e9e5dd;
+  --line: #e6e1d8;
+  --line-strong: #d3cdc2;
+  --fg: #1a1611;
+  --fg-soft: #3b352d;
+  --fg-muted: #6a6257;
+  --fg-subtle: #978e82;
+
+  --brand: #ff6a00;
+  --brand-hover: #f05a00;
+  --brand-fg: #1c0e03;
+  --brand-soft: #fff0e3;
+  --brand-ink: #c2410c;
+
+  --danger: #dc2626;
+  --success: #047857;
+  --warning: #b45309;
+  --info: #1d4ed8;
+  --violet: #6d28d9;
+
+  --shadow-color: 30 20 10;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0c0b0a;
+  --surface: #151311;
+  --surface-2: #1d1a17;
+  --surface-3: #27231f;
+  --line: #29251f;
+  --line-strong: #3a342d;
+  --fg: #f6f2ec;
+  --fg-soft: #ddd5ca;
+  --fg-muted: #a49b8f;
+  --fg-subtle: #776f65;
+
+  --brand: #ff7a1a;
+  --brand-hover: #ff8f3d;
+  --brand-fg: #1c0e03;
+  --brand-soft: #2a1608;
+  --brand-ink: #ffa35c;
+
+  --danger: #f87171;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --info: #60a5fa;
+  --violet: #a78bfa;
+
+  --shadow-color: 0 0 0;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-soft: var(--fg-soft);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-violet: var(--violet);
+
+  --font-sans:
+    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-card: 1rem;
+  --shadow-card:
+    0 1px 2px rgb(var(--shadow-color) / 0.04), 0 4px 16px -4px rgb(var(--shadow-color) / 0.06);
+  --shadow-lift:
+    0 2px 4px rgb(var(--shadow-color) / 0.05), 0 16px 40px -12px rgb(var(--shadow-color) / 0.18);
+  --shadow-glow: 0 0 0 1px rgb(255 106 0 / 0.25), 0 10px 30px -10px rgb(255 106 0 / 0.55);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    background: var(--bg);
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--brand) 30%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  input,
+  textarea,
+  select {
+    color: var(--fg);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--fg-subtle);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .text-gradient-brand {
+    background: linear-gradient(100deg, #ff6a00 0%, #ff9a3d 45%, #f43f5e 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .bg-gradient-brand {
+    background: linear-gradient(135deg, #ff7a1a 0%, #ff5a1f 55%, #f43f5e 120%);
+  }
+  .bg-grid {
+    background-image:
+      linear-gradient(
+        to right,
+        color-mix(in srgb, var(--line) 70%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--line) 70%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 44px 44px;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+}
+
+@keyframes wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  10%,
+  30% {
+    transform: rotate(14deg);
+  }
+  20% {
+    transform: rotate(-8deg);
+  }
+  40% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(10deg);
+  }
 }

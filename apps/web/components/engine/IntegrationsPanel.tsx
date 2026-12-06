@@ -47,11 +47,11 @@ export default function IntegrationsPanel({ canTest }: { canTest: boolean }) {
   });
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-5">
+    <section className="max-w-3xl space-y-4 rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold">Integrations · n8n</h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-fg-muted">
             Email is sent through n8n, which holds the email provider credentials. Every run is
             signed both ways and tracked here.
           </p>
@@ -62,28 +62,28 @@ export default function IntegrationsPanel({ canTest }: { canTest: boolean }) {
       </div>
 
       {status.isPending ? (
-        <p className="text-sm text-slate-400">Loading…</p>
+        <p className="text-sm text-fg-muted">Loading…</p>
       ) : status.isError ? (
-        <p className="text-sm text-red-300">
+        <p className="text-sm text-danger">
           {errorMessage(status.error, "Unable to load integrations.")}
         </p>
       ) : (
         <>
           {!status.data.configured && (
-            <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-200">
+            <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning">
               Not connected. Set N8N_WEBHOOK_BASE_URL, N8N_SIGNING_SECRET and N8N_CALLBACK_SECRET on
               the API service, and import the workflows from n8n/workflows in the repository.
             </p>
           )}
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-fg-muted">
             Business ID for n8n:{" "}
-            <code className="rounded bg-slate-950 px-1.5 py-0.5 text-slate-200">
+            <code className="rounded bg-bg px-1.5 py-0.5 text-fg-soft">
               {status.data.businessId}
             </code>
           </p>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-fg-muted">
             Sending address:{" "}
-            <span className="text-slate-200">
+            <span className="text-fg-soft">
               {status.data.outreachFrom ?? "not set (OUTREACH_FROM)"}
             </span>
           </p>
@@ -94,7 +94,7 @@ export default function IntegrationsPanel({ canTest }: { canTest: boolean }) {
                 type="button"
                 disabled={!status.data.configured || run.isPending}
                 onClick={() => run.mutate("test")}
-                className="rounded-lg border border-slate-700 px-3 py-2 text-sm hover:bg-slate-800 disabled:opacity-50"
+                className="rounded-lg border border-line-strong px-3 py-2 text-sm hover:bg-surface-2 disabled:opacity-50"
               >
                 Run round-trip check
               </button>
@@ -102,24 +102,24 @@ export default function IntegrationsPanel({ canTest }: { canTest: boolean }) {
                 type="button"
                 disabled={!status.data.configured || !status.data.outreachFrom || run.isPending}
                 onClick={() => run.mutate("test-email")}
-                className="rounded-lg border border-slate-700 px-3 py-2 text-sm hover:bg-slate-800 disabled:opacity-50"
+                className="rounded-lg border border-line-strong px-3 py-2 text-sm hover:bg-surface-2 disabled:opacity-50"
               >
                 Send a test email to me
               </button>
             </div>
           )}
           {run.error && (
-            <p className="text-sm text-red-300">
+            <p className="text-sm text-danger">
               {errorMessage(run.error, "Unable to start the test.")}
             </p>
           )}
 
           <div>
-            <h3 className="text-sm font-medium text-slate-300">Recent runs</h3>
+            <h3 className="text-sm font-medium text-fg-soft">Recent runs</h3>
             {status.data.executions.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-500">No runs yet.</p>
+              <p className="mt-2 text-sm text-fg-subtle">No runs yet.</p>
             ) : (
-              <ul className="mt-2 divide-y divide-slate-800 text-sm">
+              <ul className="mt-2 divide-y divide-line text-sm">
                 {status.data.executions.map((execution) => (
                   <li
                     key={execution.id}
@@ -127,11 +127,11 @@ export default function IntegrationsPanel({ canTest }: { canTest: boolean }) {
                   >
                     <div className="min-w-0">
                       <p>{WORKFLOW_LABELS[execution.workflow_key] ?? execution.workflow_key}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-fg-subtle">
                         {formatDateTime(execution.created_at)} · attempt {execution.attempt}
                       </p>
                       {execution.error && (
-                        <p className="mt-1 text-xs text-red-300">{execution.error}</p>
+                        <p className="mt-1 text-xs text-danger">{execution.error}</p>
                       )}
                     </div>
                     <StatusBadge status={execution.status} />

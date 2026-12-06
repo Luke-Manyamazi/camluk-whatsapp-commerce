@@ -77,15 +77,15 @@ export default function ResetPasswordPage() {
 
   if (!ready) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
-        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-          <h1 className="text-2xl font-bold text-white">Password reset</h1>
-          <p className="mt-2 text-sm text-slate-400">
+      <main className="flex min-h-screen items-center justify-center bg-bg px-4">
+        <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-8 shadow-xl">
+          <h1 className="text-2xl font-bold text-fg">Password reset</h1>
+          <p className="mt-2 text-sm text-fg-muted">
             This reset link is invalid, expired, or has already been used.
           </p>
           <Link
             href="/forgot-password"
-            className="mt-6 inline-block text-sm text-slate-300 underline-offset-4 hover:text-white hover:underline"
+            className="mt-6 inline-block text-sm text-fg-soft underline-offset-4 hover:text-fg hover:underline"
           >
             Request a new reset link
           </Link>
@@ -95,16 +95,16 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-        <h1 className="text-2xl font-bold text-white">Choose a new password</h1>
-        <p className="mt-2 text-sm text-slate-400">
+    <main className="flex min-h-screen items-center justify-center bg-bg px-4">
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-8 shadow-xl">
+        <h1 className="text-2xl font-bold text-fg">Choose a new password</h1>
+        <p className="mt-2 text-sm text-fg-muted">
           Use a strong password you do not reuse on another service.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <div>
-            <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="password" className="mb-2 block text-sm font-medium text-fg-soft">
               New password
             </label>
             <input
@@ -115,9 +115,9 @@ export default function ResetPasswordPage() {
               required
               minLength={MIN_PASSWORD_LENGTH}
               autoComplete="new-password"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-slate-500"
+              className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-fg outline-none transition focus:border-brand"
             />
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-fg-subtle">
               At least {MIN_PASSWORD_LENGTH} characters.
             </p>
           </div>
@@ -125,7 +125,7 @@ export default function ResetPasswordPage() {
           <div>
             <label
               htmlFor="confirm-password"
-              className="mb-2 block text-sm font-medium text-slate-300"
+              className="mb-2 block text-sm font-medium text-fg-soft"
             >
               Confirm password
             </label>
@@ -137,18 +137,18 @@ export default function ResetPasswordPage() {
               required
               minLength={MIN_PASSWORD_LENGTH}
               autoComplete="new-password"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-slate-500"
+              className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-fg outline-none transition focus:border-brand"
             />
           </div>
 
           {error && (
-            <div className="rounded-lg border border-red-900 bg-red-950/50 px-4 py-3 text-sm text-red-300">
+            <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
               {error}
             </div>
           )}
 
           {message && (
-            <div className="rounded-lg border border-emerald-900 bg-emerald-950/50 px-4 py-3 text-sm text-emerald-300">
+            <div className="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
               {message}
             </div>
           )}
@@ -157,7 +157,7 @@ export default function ResetPasswordPage() {
             <button
               type="button"
               onClick={() => router.replace("/login")}
-              className="w-full rounded-lg bg-white px-4 py-3 font-medium text-slate-900 transition hover:bg-slate-200"
+              className="w-full rounded-lg bg-brand px-4 py-3 font-medium text-brand-fg transition hover:bg-brand-hover"
             >
               Return to sign in
             </button>
@@ -165,7 +165,7 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-white px-4 py-3 font-medium text-slate-900 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-lg bg-brand px-4 py-3 font-medium text-brand-fg transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? "Updating..." : "Update password"}
             </button>
