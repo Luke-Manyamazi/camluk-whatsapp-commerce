@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import AuthLayout from "@/components/auth/auth-layout";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
@@ -77,101 +78,92 @@ export default function ResetPasswordPage() {
 
   if (!ready) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-bg px-4">
-        <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-8 shadow-xl">
-          <h1 className="text-2xl font-bold text-fg">Password reset</h1>
-          <p className="mt-2 text-sm text-fg-muted">
-            This reset link is invalid, expired, or has already been used.
-          </p>
-          <Link
-            href="/forgot-password"
-            className="mt-6 inline-block text-sm text-fg-soft underline-offset-4 hover:text-fg hover:underline"
-          >
-            Request a new reset link
-          </Link>
-        </div>
-      </main>
+      <AuthLayout>
+        <h1 className="text-3xl font-bold text-fg">Password reset</h1>
+        <p className="mt-2 text-sm text-fg-muted">
+          This reset link is invalid, expired, or has already been used.
+        </p>
+        <Link
+          href="/forgot-password"
+          className="mt-6 inline-block text-sm text-fg-soft underline-offset-4 hover:text-fg hover:underline"
+        >
+          Request a new reset link
+        </Link>
+      </AuthLayout>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-bg px-4">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-8 shadow-xl">
-        <h1 className="text-2xl font-bold text-fg">Choose a new password</h1>
-        <p className="mt-2 text-sm text-fg-muted">
-          Use a strong password you do not reuse on another service.
-        </p>
+    <AuthLayout>
+      <h1 className="text-3xl font-bold text-fg">Choose a new password</h1>
+      <p className="mt-2 text-sm text-fg-muted">
+        Use a strong password you do not reuse on another service.
+      </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-          <div>
-            <label htmlFor="password" className="mb-2 block text-sm font-medium text-fg-soft">
-              New password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              minLength={MIN_PASSWORD_LENGTH}
-              autoComplete="new-password"
-              className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-fg outline-none transition focus:border-brand"
-            />
-            <p className="mt-2 text-xs text-fg-subtle">
-              At least {MIN_PASSWORD_LENGTH} characters.
-            </p>
+      <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+        <div>
+          <label htmlFor="password" className="mb-2 block text-sm font-medium text-fg-soft">
+            New password
+          </label>
+          <input
+            id="password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            minLength={MIN_PASSWORD_LENGTH}
+            autoComplete="new-password"
+            className="h-12 w-full rounded-xl border border-line-strong bg-surface px-4 text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
+          />
+          <p className="mt-2 text-xs text-fg-subtle">At least {MIN_PASSWORD_LENGTH} characters.</p>
+        </div>
+
+        <div>
+          <label htmlFor="confirm-password" className="mb-2 block text-sm font-medium text-fg-soft">
+            Confirm password
+          </label>
+          <input
+            id="confirm-password"
+            type="password"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+            required
+            minLength={MIN_PASSWORD_LENGTH}
+            autoComplete="new-password"
+            className="h-12 w-full rounded-xl border border-line-strong bg-surface px-4 text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
+          />
+        </div>
+
+        {error && (
+          <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+            {error}
           </div>
+        )}
 
-          <div>
-            <label
-              htmlFor="confirm-password"
-              className="mb-2 block text-sm font-medium text-fg-soft"
-            >
-              Confirm password
-            </label>
-            <input
-              id="confirm-password"
-              type="password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              required
-              minLength={MIN_PASSWORD_LENGTH}
-              autoComplete="new-password"
-              className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-fg outline-none transition focus:border-brand"
-            />
+        {message && (
+          <div className="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+            {message}
           </div>
+        )}
 
-          {error && (
-            <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-              {error}
-            </div>
-          )}
-
-          {message && (
-            <div className="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
-              {message}
-            </div>
-          )}
-
-          {message ? (
-            <button
-              type="button"
-              onClick={() => router.replace("/login")}
-              className="w-full rounded-lg bg-brand px-4 py-3 font-medium text-brand-fg transition hover:bg-brand-hover"
-            >
-              Return to sign in
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-lg bg-brand px-4 py-3 font-medium text-brand-fg transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loading ? "Updating..." : "Update password"}
-            </button>
-          )}
-        </form>
-      </div>
-    </main>
+        {message ? (
+          <button
+            type="button"
+            onClick={() => router.replace("/login")}
+            className="h-12 w-full rounded-xl bg-brand font-semibold shadow-[var(--shadow-glow)] text-brand-fg transition hover:bg-brand-hover"
+          >
+            Return to sign in
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={loading}
+            className="h-12 w-full rounded-xl bg-brand font-semibold shadow-[var(--shadow-glow)] text-brand-fg transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loading ? "Updating..." : "Update password"}
+          </button>
+        )}
+      </form>
+    </AuthLayout>
   );
 }
