@@ -75,12 +75,20 @@ app.use("/api/engine", createEngineRouter({ getDb: getEnginePool, authenticate: 
 
 // Staging/development: run the engine worker inside the API process
 // (ENGINE_INLINE_WORKER=true). Production runs it as a separate Render background worker.
+// A misconfigured engine must not take the rest of the API down with it.
 if (process.env.ENGINE_INLINE_WORKER === "true" && process.env.DATABASE_URL) {
-  new EngineWorker({
-    db: getEnginePool(),
-    provider: createModelProvider(),
-    registry: createDefaultToolRegistry(getEnginePool()),
-  }).start(Number(process.env.ENGINE_POLL_MS ?? 3000));
+  try {
+    new EngineWorker({
+      db: getEnginePool(),
+      provider: createModelProvider(),
+      registry: createDefaultToolRegistry(getEnginePool()),
+    }).start(Number(process.env.ENGINE_POLL_MS ?? 3000));
+  } catch (error) {
+    console.error(
+      "AI engine worker not started:",
+      error instanceof Error ? error.message : "unknown error",
+    );
+  }
 }
 app.use((error: unknown, _req: Request, res: express.Response, _next: express.NextFunction) => {
   if (error instanceof Error && error.message.includes("CORS")) {

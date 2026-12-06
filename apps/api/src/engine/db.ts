@@ -9,8 +9,28 @@ export type Queryable = Pick<pg.Pool, "query"> | Pick<pg.PoolClient, "query">;
 
 let pool: pg.Pool | null = null;
 
+/**
+ * Checks DATABASE_URL without ever echoing it: the URL carries the database password,
+ * and Node's URL errors include the full input, which would end up in the logs.
+ */
+export function parseDatabaseUrl(url: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(
+      "DATABASE_URL is not a valid connection URL. Special characters in the password " +
+        "(such as / ! @ # : ?) must be percent-encoded, for example / as %2F and ! as %21.",
+    );
+  }
+  if (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") {
+    throw new Error("DATABASE_URL must start with postgres:// or postgresql://");
+  }
+  return parsed;
+}
+
 function sslOptions(url: string): pg.PoolConfig["ssl"] {
-  const host = new URL(url).hostname;
+  const host = parseDatabaseUrl(url).hostname;
   if (process.env.DATABASE_SSL === "disable" || host === "localhost" || host === "127.0.0.1") {
     return undefined;
   }
