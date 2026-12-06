@@ -126,6 +126,124 @@ export class DemoModelProvider implements ModelProvider {
       );
     }
 
+    // Qualification, matching and pitching work through prospects.list.
+    type Listed = {
+      id: string;
+      name: string;
+      status: string;
+      summary: string | null;
+      need_signals: unknown;
+      evidence: Array<{ id: string }>;
+      contacts: Array<{ id: string; email: string | null }>;
+      offer_match: { serviceId: string; service: string } | null;
+    };
+    const growthTools = ["prospects__score", "prospects__match_offer", "pitches__draft"];
+    if (
+      growthTools.some((tool) => available.has(tool)) &&
+      available.has("prospects__list") &&
+      !used.has("prospects__list")
+    ) {
+      return toolCall("prospects__list", {}, id);
+    }
+    const listed = (resultOf("prospects__list")?.prospects ?? null) as Listed[] | null;
+    const mentionsWhatsApp = (prospect: Listed) =>
+      /whatsapp|call|phone/i.test(
+        `${prospect.summary ?? ""} ${JSON.stringify(prospect.need_signals ?? [])}`,
+      );
+
+    if (available.has("prospects__score") && listed) {
+      const targets = listed.filter(
+        (prospect) =>
+          prospect.evidence.length > 0 && ["candidate", "researched"].includes(prospect.status),
+      );
+      const target = targets[count("prospects__score")];
+      if (target) {
+        return toolCall(
+          "prospects__score",
+          {
+            prospectId: target.id,
+            fit: { industry: "yes", size: "partial", region: "yes" },
+            needSignals: mentionsWhatsApp(target)
+              ? [
+                  {
+                    signal: "orders_or_enquiries_via_whatsapp_or_phone",
+                    strength: "strong",
+                    evidenceId: target.evidence[0].id,
+                    note: "The website asks customers to call or WhatsApp to order.",
+                  },
+                ]
+              : [],
+          },
+          id,
+        );
+      }
+    }
+
+    if (available.has("prospects__match_offer") && listed) {
+      if (available.has("services__list") && !used.has("services__list")) {
+        return toolCall("services__list", {}, id);
+      }
+      const services = (resultOf("services__list")?.services ?? []) as Array<{
+        id: string;
+        category: string;
+      }>;
+      const qualified = listed.filter(
+        (prospect) => prospect.status === "qualified" && prospect.evidence.length,
+      );
+      const target = qualified[count("prospects__match_offer")];
+      if (target && services.length) {
+        const preferred = mentionsWhatsApp(target) ? "whatsapp-commerce" : "business-software";
+        const service = services.find((item) => item.category === preferred) ?? services[0];
+        return toolCall(
+          "prospects__match_offer",
+          {
+            prospectId: target.id,
+            serviceId: service.id,
+            fitScore: 75,
+            rationale: `${target.name} takes orders by phone or WhatsApp according to its website (demo model).`,
+            evidenceIds: [target.evidence[0].id],
+          },
+          id,
+        );
+      }
+    }
+
+    if (available.has("pitches__draft") && listed) {
+      const ready = listed.filter(
+        (prospect) =>
+          prospect.status === "qualified" &&
+          prospect.offer_match &&
+          prospect.evidence.length &&
+          prospect.contacts.some((contact) => contact.email),
+      );
+      const target = ready[count("pitches__draft")];
+      if (target) {
+        const contact = target.contacts.find((item) => item.email)!;
+        return toolCall(
+          "pitches__draft",
+          {
+            prospectId: target.id,
+            serviceId: target.offer_match!.serviceId,
+            contactId: contact.id,
+            subject: `Orders on WhatsApp at ${target.name}`.slice(0, 150),
+            body: [
+              `Hello ${target.name} team,`,
+              "",
+              "I noticed on your website that customers call or WhatsApp you to place orders.",
+              `Camluk helps businesses like yours with ${target.offer_match!.service}, so orders are captured in one place and nothing gets lost in the chat.`,
+              "",
+              "Would a short call next week be useful?",
+              "",
+              "Kind regards,",
+              "Camluk Technologies",
+            ].join("\n"),
+            evidenceIds: [target.evidence[0].id],
+          },
+          id,
+        );
+      }
+    }
+
     const next = DemoModelProvider.order.find((name) => available.has(name) && !used.has(name));
     const summary = brief.slice(0, 500);
     if (next === "services__list") return toolCall(next, {}, id);
@@ -143,13 +261,9 @@ export class DemoModelProvider implements ModelProvider {
       return toolCall(
         next,
         {
-          summary: "Proposed campaign (demo model): review the audience and offering below.",
-          proposal: {
-            objective: summary,
-            audience: [],
-            dailySendLimit: 20,
-            note: "Generated by the demo model. Scored audiences and pitches arrive in Milestone 4.",
-          },
+          name: "Growth campaign (demo model)",
+          summary: `Outreach to qualified prospects for: ${summary.split("\n")[0].slice(0, 200)}`,
+          dailySendLimit: 20,
         },
         id,
       );

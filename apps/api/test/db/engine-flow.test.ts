@@ -11,7 +11,12 @@ import { DemoModelProvider } from "../../src/engine/models/fake.js";
 import type { ModelProvider } from "../../src/engine/models/types.js";
 import { applyApprovalToObjective, createObjective } from "../../src/engine/orchestrator.js";
 import { EngineWorker } from "../../src/engine/queue/worker.js";
-import { createMigratedDatabase, dropDatabase, poolFor } from "./harness.js";
+import {
+  createMigratedDatabase,
+  dropDatabase,
+  poolFor,
+  seedResearchedProspect,
+} from "./harness.js";
 import { testToolRegistry } from "./harness.js";
 
 // End-to-end Milestone 1 flow against a real database, using the deterministic demo
@@ -84,17 +89,24 @@ describe("objective to approval", () => {
   let objectiveId: string;
   let approval: ApprovalRequest;
 
-  test("an objective creates a three-step plan and the worker runs it to an approval request", async () => {
+  test("an objective runs research, qualify, match, pitch and propose to a campaign approval", async () => {
     const created = await createObjective(pool, {
       businessId: ids.a,
       userId: ids.owner,
       text: "Find businesses in Zimbabwe that may need Camluk's AI automation services.",
     });
     objectiveId = created.objective.id;
-    assert.deepEqual(Object.keys(created.taskIds), ["research", "match", "propose"]);
+    assert.deepEqual(Object.keys(created.taskIds), [
+      "research",
+      "qualify",
+      "match",
+      "pitch",
+      "propose",
+    ]);
+    await seedResearchedProspect(pool, ids.a, objectiveId);
 
     const processed = await worker().runUntilIdle();
-    assert.equal(processed, 3);
+    assert.equal(processed, 5);
 
     const { rows } = await pool.query<{ agent_key: string; status: string }>(
       "select agent_key, status from public.agent_tasks where objective_id = $1 order by created_at",
@@ -102,7 +114,9 @@ describe("objective to approval", () => {
     );
     assert.deepEqual(rows, [
       { agent_key: "market_researcher", status: "succeeded" },
+      { agent_key: "qualifier", status: "succeeded" },
       { agent_key: "solution_matcher", status: "succeeded" },
+      { agent_key: "copywriter", status: "succeeded" },
       { agent_key: "outreach_manager", status: "succeeded" },
     ]);
     assert.equal(await objectiveStatus(objectiveId), "awaiting_approval");
@@ -110,6 +124,11 @@ describe("objective to approval", () => {
     assert.equal(approval.action_type, "campaign_launch");
     assert.equal(approval.required_role, "admin");
     assert.equal(approval.requested_by_agent, "outreach_manager");
+    const payload = approval.payload as { recipients: Array<{ company: string; email: string }> };
+    assert.deepEqual(
+      payload.recipients.map((recipient) => [recipient.company, recipient.email]),
+      [["Acme Hardware", "info@acme-hardware.co.zw"]],
+    );
   });
 
   test("agents only see their own business's data", async () => {
@@ -122,11 +141,13 @@ describe("objective to approval", () => {
           and e.payload->>'tool' = 'services.list'`,
       [objectiveId],
     );
-    assert.equal(rows.length, 1);
-    assert.deepEqual(
-      rows[0].payload.output?.services?.map((service) => service.name),
-      ["AI & Automation", "Business Software"],
-    );
+    assert.ok(rows.length >= 1);
+    for (const row of rows) {
+      assert.deepEqual(
+        row.payload.output?.services?.map((service) => service.name),
+        ["AI & Automation", "Business Software"],
+      );
+    }
   });
 
   test("every step is on the task timeline", async () => {
@@ -196,6 +217,7 @@ describe("objective to approval", () => {
         "agent:approval.requested",
         "system:objective.awaiting_approval",
         "user:approval.approved",
+        "system:campaign.approved",
         "system:objective.completed",
       ],
     );
@@ -236,6 +258,7 @@ test("a rejected proposal cancels the objective", async () => {
     userId: ids.owner,
     text: "Second objective",
   });
+  await seedResearchedProspect(pool, ids.a, objective.id, "Second Prospect");
   await worker().runUntilIdle();
   const decided = await decideApproval(pool, {
     businessId: ids.a,
@@ -267,7 +290,9 @@ test("an agent disabled for a business fails its task, and later steps are cance
   );
   assert.deepEqual(rows, [
     { agent_key: "market_researcher", status: "failed" },
+    { agent_key: "qualifier", status: "cancelled" },
     { agent_key: "solution_matcher", status: "cancelled" },
+    { agent_key: "copywriter", status: "cancelled" },
     { agent_key: "outreach_manager", status: "cancelled" },
   ]);
   assert.equal(await objectiveStatus(objective.id), "failed");

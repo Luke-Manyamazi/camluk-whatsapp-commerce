@@ -2,6 +2,7 @@ import type pg from "pg";
 import { type Queryable, withTransaction } from "./db.js";
 import { recordAudit, recordTaskEvent } from "./governance/audit.js";
 import type { ApprovalRequest } from "./governance/approvals.js";
+import { applyCampaignDecision } from "./growth/campaigns.js";
 
 export interface PlanStep {
   step: string;
@@ -20,7 +21,7 @@ export interface PlanStep {
  * no tools of its own. Later milestones add discovery, crawling, scoring and pitching
  * steps and model-assisted planning.
  */
-export const GROWTH_PLAN_V1: PlanStep[] = [
+export const GROWTH_PLAN: PlanStep[] = [
   {
     step: "research",
     agent: "market_researcher",
@@ -29,21 +30,33 @@ export const GROWTH_PLAN_V1: PlanStep[] = [
     fanOut: {
       agent: "web_researcher",
       titlePrefix: "Research",
-      blocks: ["match"],
+      blocks: ["qualify"],
       max: Number(process.env.ENGINE_MAX_PROSPECTS_PER_OBJECTIVE ?? 10),
     },
   },
   {
+    step: "qualify",
+    agent: "qualifier",
+    title: "Score prospects against the ideal customer profile",
+    dependsOn: ["research"],
+  },
+  {
     step: "match",
     agent: "solution_matcher",
-    title: "Match the business's offerings to the opportunity",
-    dependsOn: ["research"],
+    title: "Match each qualified prospect to the best offering",
+    dependsOn: ["qualify"],
+  },
+  {
+    step: "pitch",
+    agent: "copywriter",
+    title: "Write personalised pitches for qualified prospects",
+    dependsOn: ["match"],
   },
   {
     step: "propose",
     agent: "outreach_manager",
-    title: "Prepare a campaign proposal for approval",
-    dependsOn: ["match"],
+    title: "Prepare the campaign proposal for approval",
+    dependsOn: ["pitch"],
   },
 ];
 
@@ -70,7 +83,7 @@ const TERMINAL: ObjectiveStatus[] = ["completed", "failed", "cancelled"];
 export async function createObjective(
   db: pg.Pool,
   input: { businessId: string; userId: string; text: string; ip?: string | null },
-  plan: PlanStep[] = GROWTH_PLAN_V1,
+  plan: PlanStep[] = GROWTH_PLAN,
 ): Promise<{ objective: Objective; taskIds: Record<string, string> }> {
   return withTransaction(db, async (client) => {
     const { rows } = await client.query<Objective>(
@@ -194,6 +207,7 @@ export async function applyApprovalToObjective(
   db: Queryable,
   approval: ApprovalRequest,
 ): Promise<void> {
+  await applyCampaignDecision(db, approval);
   if (!approval.objective_id) return;
   if (approval.status === "rejected") {
     await db.query(
