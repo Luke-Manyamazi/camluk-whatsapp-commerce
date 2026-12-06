@@ -252,6 +252,21 @@ export async function processWhatsAppStatusUpdate(
   if (error) throw new Error(`Failed to update WhatsApp delivery status: ${error.message}`);
   return { updated: Boolean(data), message: data ?? null, businessId };
 }
+/**
+ * The customer reply a matched rule should send, if any. Every action type can carry a reply
+ * (e.g. "create a lead" and confirm to the customer, or "hand off" and say a person will
+ * reply), not just send_reply. A send_reply whose own action failed sends nothing.
+ */
+export function ruleReplyToSend(
+  match: { actionType: string | null; responseText: string | null },
+  actionResult: { success: boolean },
+): string | null {
+  const text = match.responseText?.trim();
+  if (!text) return null;
+  if (match.actionType === "send_reply" && !actionResult.success) return null;
+  return text;
+}
+
 export async function processIncomingWhatsAppMessage(
   businessId: string,
   incoming: WhatsAppTextMessage,
@@ -325,12 +340,13 @@ export async function processIncomingWhatsAppMessage(
   });
   let delivery: WhatsAppSendResult | null = null;
   let automatedMessageId: string | null = null;
-  if (match.actionType === "send_reply" && match.responseText?.trim()) {
+  const replyText = ruleReplyToSend(match, actionResult);
+  if (replyText) {
     const stored = await storeAutomatedReply(
       businessId,
       conversation.id,
       incoming.from,
-      match.responseText.trim(),
+      replyText,
       channel,
     );
     delivery = stored.delivery;

@@ -103,3 +103,27 @@ test("channels without stored credentials decrypt to empty (not configured)", as
   assert.equal(decryptOptionalWhatsAppSecret(undefined), "");
   assert.equal(decryptOptionalWhatsAppSecret(""), "");
 });
+
+test("rule replies are sent for every action type that has reply text", async () => {
+  const { ruleReplyToSend } = await import("./whatsapp.js");
+  const ok = { success: true };
+  assert.equal(
+    ruleReplyToSend({ actionType: "create_lead", responseText: " Thanks! " }, ok),
+    "Thanks!",
+  );
+  assert.equal(
+    ruleReplyToSend({ actionType: "human_handoff", responseText: "A person will reply." }, ok),
+    "A person will reply.",
+  );
+  assert.equal(
+    ruleReplyToSend({ actionType: "create_lead", responseText: "Thanks" }, { success: false }),
+    "Thanks",
+  );
+  assert.equal(ruleReplyToSend({ actionType: "send_reply", responseText: "Hi" }, ok), "Hi");
+  assert.equal(
+    ruleReplyToSend({ actionType: "send_reply", responseText: "Hi" }, { success: false }),
+    null,
+  );
+  assert.equal(ruleReplyToSend({ actionType: "add_tag", responseText: "  " }, ok), null);
+  assert.equal(ruleReplyToSend({ actionType: "create_lead", responseText: null }, ok), null);
+});
