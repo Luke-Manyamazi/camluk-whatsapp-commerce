@@ -48,25 +48,95 @@ export class DemoModelProvider implements ModelProvider {
   private static readonly order = ["services__list", "reports__write", "campaign__propose"];
 
   async generate(request: ModelRequest): Promise<ModelResponse> {
-    const used = new Set(
-      request.messages
-        .flatMap((message) => message.content)
-        .filter((block): block is ToolUseBlock => block.type === "tool_use")
-        .map((block) => block.name),
-    );
+    const blocks = request.messages.flatMap((message) => message.content);
+    const uses = blocks.filter((block): block is ToolUseBlock => block.type === "tool_use");
+    const used = new Set(uses.map((block) => block.name));
+    const count = (name: string) => uses.filter((block) => block.name === name).length;
+    const resultOf = (name: string): Record<string, any> | null => {
+      const use = [...uses].reverse().find((block) => block.name === name);
+      const found = blocks.find(
+        (block) => block.type === "tool_result" && use && block.toolUseId === use.id,
+      );
+      if (!found || found.type !== "tool_result" || found.isError) return null;
+      try {
+        return JSON.parse(found.content) as Record<string, any>;
+      } catch {
+        return null;
+      }
+    };
     const available = new Set(request.tools.map((tool) => tool.name));
-    const next = DemoModelProvider.order.find((name) => available.has(name) && !used.has(name));
-    const brief = firstUserText(request.messages[0]?.content ?? []).slice(0, 500);
+    const brief = firstUserText(request.messages[0]?.content ?? []);
+    const id = `demo_${uses.length}`;
 
-    if (next === "services__list") return toolCall(next, {}, `demo_${used.size}`);
+    // Discovery: search once, then save each candidate found (up to five).
+    if (available.has("discovery__search") && !used.has("discovery__search")) {
+      const objective = brief
+        .split("\n")[0]
+        .replace(/^Objective:\s*/, "")
+        .slice(0, 200);
+      return toolCall("discovery__search", { query: objective || "businesses in Harare" }, id);
+    }
+    if (available.has("prospects__create_candidate")) {
+      const candidates = (resultOf("discovery__search")?.candidates ?? []) as Array<
+        Record<string, any>
+      >;
+      const next = candidates.slice(0, 5)[count("prospects__create_candidate")];
+      if (next) {
+        return toolCall(
+          "prospects__create_candidate",
+          {
+            name: next.name,
+            ...(next.websiteUrl ? { websiteUrl: next.websiteUrl } : {}),
+            ...(next.address ? { address: next.address } : {}),
+            ...(next.phone ? { phone: next.phone } : {}),
+            ...(next.category ? { category: next.category } : {}),
+            source: "google_places",
+            sourceRef: next.sourceRef,
+          },
+          id,
+        );
+      }
+    }
+
+    // Per-prospect research: fetch the site from the brief, then record what it shows.
+    const prospectId = brief.match(/Prospect ID: ([0-9a-f-]{36})/)?.[1];
+    const website = brief.match(/Website: (https?:\/\/\S+)/)?.[1];
+    if (available.has("web__fetch") && !used.has("web__fetch") && prospectId && website) {
+      return toolCall("web__fetch", { prospectId, url: website }, id);
+    }
+    const fetched = resultOf("web__fetch");
+    if (
+      available.has("prospects__update_profile") &&
+      !used.has("prospects__update_profile") &&
+      prospectId &&
+      fetched?.fetched
+    ) {
+      const page = fetched.page?.content ?? {};
+      const emails = ((page.emails ?? []) as string[]).slice(0, 2);
+      return toolCall(
+        "prospects__update_profile",
+        {
+          prospectId,
+          summary:
+            [page.title, page.description].filter(Boolean).join(" — ") || "Website reviewed.",
+          needSignals: [],
+          contacts: emails.map((email) => ({ email, evidenceId: fetched.evidenceId })),
+        },
+        id,
+      );
+    }
+
+    const next = DemoModelProvider.order.find((name) => available.has(name) && !used.has(name));
+    const summary = brief.slice(0, 500);
+    if (next === "services__list") return toolCall(next, {}, id);
     if (next === "reports__write") {
       return toolCall(
         next,
         {
           title: "Findings (demo model)",
-          body: `Demo analysis for: ${brief}\n\nResults seen so far:\n${lastToolResults(request)}`,
+          body: `Demo analysis for: ${summary}\n\nResults seen so far:\n${lastToolResults(request)}`,
         },
-        `demo_${used.size}`,
+        id,
       );
     }
     if (next === "campaign__propose") {
@@ -75,16 +145,16 @@ export class DemoModelProvider implements ModelProvider {
         {
           summary: "Proposed campaign (demo model): review the audience and offering below.",
           proposal: {
-            objective: brief,
+            objective: summary,
             audience: [],
             dailySendLimit: 20,
-            note: "Generated by the demo model. Real prospects arrive in Milestone 2.",
+            note: "Generated by the demo model. Scored audiences and pitches arrive in Milestone 4.",
           },
         },
-        `demo_${used.size}`,
+        id,
       );
     }
-    return finalText(`Completed (demo model). ${used.size} tool call(s) made.`);
+    return finalText(`Completed (demo model). ${uses.length} tool call(s) made.`);
   }
 }
 

@@ -118,15 +118,14 @@ async function executeToolCall(
   const handler = deps.registry.get(toolKey);
   await deps.recordEvent("tool_call", { tool: toolKey, input: call.input });
 
-  const decision = evaluatePolicy({
+  const base = {
     toolKey,
-    riskClass: granted?.riskClass ?? handler?.riskClass ?? "sensitive",
+    riskClass: granted?.riskClass ?? handler?.riskClass ?? ("sensitive" as const),
     // Enabled means the handler exists and (for granted tools) the catalogue enables it;
     // whether this agent may use it is the separate grant check, so audit reasons are exact.
     toolEnabled: Boolean(handler) && (granted ? granted.enabled : true),
     grant: granted ? granted.grant : null,
-  });
-  await deps.recordEvent("policy_decision", { tool: toolKey, ...decision });
+  };
 
   const result = (content: unknown, isError = false): ToolResultBlock => {
     const text = typeof content === "string" ? content : JSON.stringify(content);
@@ -138,8 +137,11 @@ async function executeToolCall(
     };
   };
 
-  if (decision.decision === "deny") {
-    return result(`Not permitted (${decision.reason}).`, true);
+  // Grant and enablement are decided before the input is even looked at.
+  const gate = evaluatePolicy(base);
+  if (gate.decision === "deny" && !gate.reason.startsWith("missing_")) {
+    await deps.recordEvent("policy_decision", { tool: toolKey, ...gate });
+    return result(`Not permitted (${gate.reason}).`, true);
   }
 
   const parsed = handler!.input.safeParse(call.input ?? {});
@@ -149,6 +151,14 @@ async function executeToolCall(
       `Invalid input: ${parsed.error.issues.map((issue) => issue.message).join("; ")}`,
       true,
     );
+  }
+
+  // Tools that reach outside (fetching, sending) supply the facts the policy needs.
+  const facts = handler!.preflight ? await handler!.preflight(deps.context, parsed.data) : {};
+  const decision = evaluatePolicy({ ...base, ...facts });
+  await deps.recordEvent("policy_decision", { tool: toolKey, ...decision });
+  if (decision.decision === "deny") {
+    return result(`Not permitted (${decision.reason}).`, true);
   }
 
   if (decision.decision === "require_approval") {

@@ -16,7 +16,7 @@ import { createEngineRouter } from "./routes/engine.js";
 import { getEnginePool } from "./engine/db.js";
 import { createModelProvider } from "./engine/models/index.js";
 import { EngineWorker } from "./engine/queue/worker.js";
-import { createBuiltinToolRegistry } from "./engine/tools/builtin.js";
+import { createDefaultToolRegistry } from "./engine/tools/builtin.js";
 import { requireAuth } from "./middleware/auth.js";
 import {
   apiRateLimit,
@@ -79,7 +79,7 @@ if (process.env.ENGINE_INLINE_WORKER === "true" && process.env.DATABASE_URL) {
   new EngineWorker({
     db: getEnginePool(),
     provider: createModelProvider(),
-    registry: createBuiltinToolRegistry(),
+    registry: createDefaultToolRegistry(getEnginePool()),
   }).start(Number(process.env.ENGINE_POLL_MS ?? 3000));
 }
 app.use((error: unknown, _req: Request, res: express.Response, _next: express.NextFunction) => {

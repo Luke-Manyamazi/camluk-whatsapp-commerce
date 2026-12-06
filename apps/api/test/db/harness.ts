@@ -2,6 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { SafeFetcher } from "../../src/engine/research/fetcher.js";
+import {
+  createBuiltinToolRegistry,
+  type ToolDependencies,
+} from "../../src/engine/tools/builtin.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const repoRoot = path.resolve(here, "../../../..");
@@ -101,4 +106,17 @@ export function poolFor(name: string): pg.Pool {
   const url = new URL(adminUrl());
   url.pathname = `/${name}`;
   return new pg.Pool({ connectionString: url.toString(), max: 4 });
+}
+
+/** Engine tools for tests: no network discovery, and a fetcher that refuses everything. */
+export function testToolRegistry(db: pg.Pool, overrides: Partial<ToolDependencies> = {}) {
+  return createBuiltinToolRegistry({
+    fetcher: overrides.fetcher ?? new SafeFetcher({ db, isAllowedAddress: () => false }),
+    discovery: overrides.discovery ?? {
+      name: "none",
+      async search() {
+        return [];
+      },
+    },
+  });
 }

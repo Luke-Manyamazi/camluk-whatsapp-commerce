@@ -105,3 +105,46 @@ export function formatDateTime(value: string | null) {
     ? new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
     : "—";
 }
+
+export interface ProspectSummary {
+  id: string;
+  name: string;
+  primary_domain: string | null;
+  website_url: string | null;
+  city: string | null;
+  industry: string | null;
+  status: string;
+  source: string;
+  summary: string | null;
+  evidence_count: number;
+  contact_count: number;
+  created_at: string;
+}
+
+export interface Evidence {
+  id: string;
+  source_url: string;
+  fetched_at: string;
+  http_status: number | null;
+  robots_allowed: boolean;
+  excerpt: string | null;
+  extracted_fields: { title?: string | null; description?: string | null };
+}
+
+export interface ProspectContact {
+  id: string;
+  name: string | null;
+  role: string | null;
+  email: string | null;
+  email_type: string | null;
+  phone: string | null;
+  source_evidence_id: string | null;
+  lawful_basis: string;
+  retention_until: string;
+}
+
+export interface NeedSignal {
+  signal: string;
+  note: string;
+  evidenceId: string;
+}

@@ -1,6 +1,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type pg from "pg";
+import { createBuiltinToolRegistry } from "../../src/engine/tools/builtin.js";
 import { connectTo, createMigratedDatabase, dropDatabase } from "./harness.js";
 
 const DB = "camluk_engine_test";
@@ -76,13 +77,17 @@ describe("seeded reference data", () => {
     for (const row of rows) assert.ok(Number(row.tools) >= 1, `${row.key} has no tools`);
   });
 
-  test("only tools with shipped handlers are enabled; sensitive tools exist but are off", async () => {
+  test("enabled tools in the catalogue are exactly the tools with shipped handlers", async () => {
     const { rows } = await db.query<{ key: string }>(
       `select key from public.tool_definitions where enabled order by key`,
     );
+    const registry = createBuiltinToolRegistry({
+      fetcher: {} as never,
+      discovery: {} as never,
+    });
     assert.deepEqual(
       rows.map((row) => row.key),
-      ["campaign.propose", "reports.write", "services.list"],
+      registry.keys(),
     );
     const sensitive = await db.query(
       `select 1 from public.tool_definitions where risk_class = 'sensitive' and enabled`,

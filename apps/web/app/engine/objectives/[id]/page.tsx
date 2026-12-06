@@ -5,6 +5,7 @@ import { use, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Sidebar from "@/components/Sidebar";
 import ApprovalCard from "@/components/engine/ApprovalCard";
+import ProspectTable from "@/components/engine/ProspectTable";
 import StatusBadge from "@/components/engine/StatusBadge";
 import { apiFetch } from "@/lib/api";
 import {
@@ -15,6 +16,7 @@ import {
   type Approval,
   type EngineTask,
   type ObjectiveStatus,
+  type ProspectSummary,
   type TaskEvent,
 } from "@/lib/engine";
 import { errorMessage } from "@/lib/query";
@@ -46,6 +48,8 @@ function describeEvent(event: TaskEvent): string {
       return `Policy: ${String(p.decision)} (${String(p.reason).replace(/_/g, " ")})`;
     case "tool_result":
       return `Result from ${String(p.tool)}`;
+    case "delegation":
+      return `Created ${String(p.tasksCreated)} research task(s)`;
     case "approval":
       return `Approval requested for ${String(p.tool)}`;
     case "error":
@@ -83,6 +87,12 @@ export default function ObjectivePage({ params }: { params: Promise<{ id: string
   const { id } = use(params);
   const role = useActiveRole();
   const [openTask, setOpenTask] = useState<string | null>(null);
+  const prospects = useQuery({
+    queryKey: ["engine", "objective-prospects", id],
+    queryFn: () =>
+      apiFetch<{ prospects: ProspectSummary[] }>(`/api/engine/prospects?objectiveId=${id}`),
+    refetchInterval: 5000,
+  });
   const detail = useQuery({
     queryKey: ["engine", "objective", id],
     queryFn: () => apiFetch<Detail>(`/api/engine/objectives/${id}`),
@@ -134,6 +144,15 @@ export default function ObjectivePage({ params }: { params: Promise<{ id: string
                     {detail.data.approvals.map((approval) => (
                       <ApprovalCard key={approval.id} approval={approval} role={role} />
                     ))}
+                  </section>
+                )}
+
+                {(prospects.data?.prospects.length ?? 0) > 0 && (
+                  <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
+                    <h2 className="border-b border-slate-800 p-5 font-semibold">
+                      Prospects found ({prospects.data!.prospects.length})
+                    </h2>
+                    <ProspectTable prospects={prospects.data!.prospects} />
                   </section>
                 )}
 

@@ -2,7 +2,7 @@ import "dotenv/config";
 import { getEnginePool } from "./engine/db.js";
 import { createModelProvider } from "./engine/models/index.js";
 import { EngineWorker } from "./engine/queue/worker.js";
-import { createBuiltinToolRegistry } from "./engine/tools/builtin.js";
+import { createDefaultToolRegistry } from "./engine/tools/builtin.js";
 
 /**
  * Standalone engine worker (Render background worker): `npm run start:worker`.
@@ -12,7 +12,7 @@ const pool = getEnginePool();
 const worker = new EngineWorker({
   db: pool,
   provider: createModelProvider(),
-  registry: createBuiltinToolRegistry(),
+  registry: createDefaultToolRegistry(pool),
   leaseSeconds: Number(process.env.ENGINE_LEASE_SECONDS ?? 120),
   batchSize: Number(process.env.ENGINE_BATCH_SIZE ?? 4),
 });

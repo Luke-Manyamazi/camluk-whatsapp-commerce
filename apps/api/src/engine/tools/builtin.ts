@@ -1,6 +1,17 @@
 import { z } from "zod";
 import { createApprovalRequest } from "../governance/approvals.js";
 import { recordTaskEvent } from "../governance/audit.js";
+import type { Queryable } from "../db.js";
+import { createDiscoveryProvider, type DiscoveryProvider } from "../research/discovery.js";
+import { SafeFetcher } from "../research/fetcher.js";
+import {
+  discoverySearch,
+  prospectsCreateCandidate,
+  prospectsFindDuplicates,
+  prospectsList,
+  prospectsUpdateProfile,
+  webFetch,
+} from "./research.js";
 import { ToolRegistry, type ToolHandler } from "./types.js";
 
 /** services.list — the business's active offerings (source of truth for matching). */
@@ -73,7 +84,29 @@ export const campaignPropose: ToolHandler<z.infer<typeof proposalInput>, unknown
   },
 };
 
+export interface ToolDependencies {
+  fetcher: SafeFetcher;
+  discovery: DiscoveryProvider;
+}
+
 /** Tools with shipped, tested handlers. Must match the enabled rows in tool_definitions. */
-export function createBuiltinToolRegistry(): ToolRegistry {
-  return new ToolRegistry().register(servicesList).register(reportsWrite).register(campaignPropose);
+export function createBuiltinToolRegistry(deps: ToolDependencies): ToolRegistry {
+  return new ToolRegistry()
+    .register(servicesList)
+    .register(reportsWrite)
+    .register(campaignPropose)
+    .register(discoverySearch(deps.discovery))
+    .register(webFetch(deps.fetcher))
+    .register(prospectsCreateCandidate)
+    .register(prospectsFindDuplicates)
+    .register(prospectsList)
+    .register(prospectsUpdateProfile);
+}
+
+/** Production wiring: the safe fetcher on the engine pool and discovery from env. */
+export function createDefaultToolRegistry(db: Queryable): ToolRegistry {
+  return createBuiltinToolRegistry({
+    fetcher: new SafeFetcher({ db }),
+    discovery: createDiscoveryProvider(),
+  });
 }
