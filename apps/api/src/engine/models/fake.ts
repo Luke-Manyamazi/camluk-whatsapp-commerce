@@ -231,7 +231,7 @@ export class DemoModelProvider implements ModelProvider {
               `Hello ${target.name} team,`,
               "",
               "I noticed on your website that customers call or WhatsApp you to place orders.",
-              `Camluk helps businesses like yours with ${target.offer_match!.service}, so orders are captured in one place and nothing gets lost in the chat.`,
+              `We help businesses like yours with ${target.offer_match!.service}, so orders are captured in one place and nothing gets lost in the chat.`,
               "",
               "Would a short call next week be useful?",
               "",

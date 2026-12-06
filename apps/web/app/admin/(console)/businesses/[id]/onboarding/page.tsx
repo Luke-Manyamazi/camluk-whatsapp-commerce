@@ -189,7 +189,7 @@ export default function BusinessOnboardingPage() {
             <div>
               <h2 className="font-semibold">Setup progress</h2>
               <p className="mt-1 text-sm text-fg-muted">
-                Camluk-managed setup checklist for this tenant.
+                Setup checklist for this tenant, managed by the EzGro team.
               </p>
             </div>
             <span className="text-sm text-fg-muted">

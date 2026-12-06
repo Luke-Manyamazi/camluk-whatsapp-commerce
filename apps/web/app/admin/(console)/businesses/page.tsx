@@ -23,7 +23,7 @@ export default function BusinessesPage() {
       <PageHeader
         eyebrow="Platform"
         title="Businesses"
-        description="Every tenant on the Camluk platform. Search, filter and open one to manage it."
+        description="Every tenant on EzGro BusinessOS. Search, filter and open one to manage it."
         actions={
           <ButtonLink href="/admin/businesses/new">
             <Plus className="size-4" /> Create business

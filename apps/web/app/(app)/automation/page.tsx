@@ -157,8 +157,8 @@ function RuleCard({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
                 />
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-fg-subtle">
-                    {text.length}/{MAX_REPLY} · Only the wording changes; Camluk manages when it is
-                    sent.
+                    {text.length}/{MAX_REPLY} · Only the wording changes; the EzGro team manages
+                    when it is sent.
                   </span>
                   <div className="flex gap-2">
                     <Button
@@ -264,7 +264,7 @@ function RequestForm({ rules }: { rules: Rule[] }) {
                 exit={{ opacity: 0 }}
                 className="flex items-center gap-1 text-sm text-success"
               >
-                <CheckCircle2 className="size-4" /> Sent to Camluk
+                <CheckCircle2 className="size-4" /> Sent to the EzGro team
               </motion.span>
             )}
           </AnimatePresence>
@@ -300,7 +300,7 @@ export default function AutomationPage() {
       <PageHeader
         eyebrow="Business automation"
         title="Automation"
-        description="Camluk runs the rules that turn customer WhatsApp messages into replies, leads and handoffs. Review them here, fine-tune reply wording, and ask for changes."
+        description="The EzGro team runs the rules that turn customer WhatsApp messages into replies, leads and handoffs. Review them here, fine-tune reply wording, and ask for changes."
       />
 
       {rulesQuery.error && (
@@ -332,18 +332,18 @@ export default function AutomationPage() {
           icon={Send}
           accent="brand"
           index={2}
-          hint="Waiting on Camluk"
+          hint="Waiting on the EzGro team"
         />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <Card>
           <CardHeader
-            title="What Camluk is handling"
+            title="What EzGro is handling"
             description="These rules run automatically when matching customer messages arrive."
             action={
               <Badge tone="neutral">
-                <Lock className="size-3" /> Camluk managed
+                <Lock className="size-3" /> Managed for you
               </Badge>
             }
           />
@@ -354,7 +354,7 @@ export default function AutomationPage() {
               <EmptyState
                 icon={Bot}
                 title="No automation yet"
-                description="Send Camluk a request describing what your WhatsApp assistant should handle, and we'll set it up."
+                description="Send the EzGro team a request describing what your WhatsApp assistant should handle, and we'll set it up."
               />
             ) : (
               rules.map((rule) => <RuleCard key={rule.id} rule={rule} canEdit={canManage} />)
@@ -368,21 +368,24 @@ export default function AutomationPage() {
               <Sparkles className="absolute right-4 top-4 size-5 opacity-60" />
               <h2 className="font-semibold">Need a change?</h2>
               <p className="mt-1 text-sm opacity-80">
-                Describe what your assistant should do differently. Camluk sets it up and you can
-                track it below.
+                Describe what your assistant should do differently. The EzGro team sets it up and
+                you can track it below.
               </p>
             </div>
             {canManage ? (
               <RequestForm rules={rules} />
             ) : (
               <p className="p-5 text-sm text-fg-muted">
-                Ask a business owner or admin to send change requests to Camluk.
+                Ask a business owner or admin to send change requests to the EzGro team.
               </p>
             )}
           </Card>
 
           <Card>
-            <CardHeader title="Your requests" description="Changes you've asked Camluk for." />
+            <CardHeader
+              title="Your requests"
+              description="Changes you've asked the EzGro team for."
+            />
             <div className="divide-y divide-line">
               {requestsQuery.isPending ? (
                 <div className="space-y-3 p-5">
@@ -408,7 +411,7 @@ export default function AutomationPage() {
                     )}
                     {request.resolution_note && (
                       <p className="mt-2 rounded-lg bg-surface-2 px-3 py-2 text-xs text-fg-muted">
-                        <span className="font-semibold text-fg-soft">Camluk: </span>
+                        <span className="font-semibold text-fg-soft">EzGro team: </span>
                         {request.resolution_note}
                       </p>
                     )}

@@ -21,7 +21,7 @@ router.post("/businesses/:id/members", async (req, res) => {
     const user = users.users.find((candidate) => candidate.email?.toLowerCase() === cleanEmail);
     if (!user)
       return res.status(404).json({
-        message: "No Camluk account exists for that email. Create the user account first.",
+        message: "No EzGro account exists for that email. Create the user account first.",
       });
     const { data: existing } = await supabase
       .from("business_memberships")

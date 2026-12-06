@@ -109,7 +109,7 @@ export default function SettingsPage() {
               <section className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
                 <h2 className="text-lg font-semibold">Business details</h2>
                 <p className="mt-1 text-sm text-fg-muted">
-                  These details can be used when Camluk communicates with your customers.
+                  These details can be used when EzGro communicates with your customers.
                 </p>
                 <div className="mt-5 grid gap-4 md:grid-cols-2">
                   {fields.map(([key, label, type, placeholder]) => (
@@ -130,14 +130,14 @@ export default function SettingsPage() {
               <section className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
                 <h2 className="text-lg font-semibold">Automation</h2>
                 <p className="mt-1 text-sm text-fg-muted">
-                  Camluk manages the automation rules behind your workspace. You only need to decide
-                  whether automation is active.
+                  The EzGro team manages the automation rules behind your workspace. You only need
+                  to decide whether automation is active.
                 </p>
                 <label className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-line bg-bg/60 p-4">
                   <span>
                     <span className="block text-sm font-medium">Enable automation</span>
                     <span className="mt-1 block text-xs text-fg-subtle">
-                      When enabled, Camluk evaluates the business automation configured for your
+                      When enabled, EzGro evaluates the business automation configured for your
                       workspace.
                     </span>
                   </span>
@@ -150,7 +150,7 @@ export default function SettingsPage() {
                 <div className="mt-4 rounded-xl border border-info/20 bg-info/5 p-4 text-sm text-fg-soft">
                   <p className="font-medium text-fg">Automation is managed for you</p>
                   <p className="mt-1 text-fg-muted">
-                    Your Camluk setup team can configure rules, replies, lead handling, WhatsApp
+                    Your EzGro setup team can configure rules, replies, lead handling, WhatsApp
                     connections and other technical settings for your business.
                   </p>
                 </div>
@@ -159,18 +159,19 @@ export default function SettingsPage() {
               <section className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
                 <h2 className="text-lg font-semibold">WhatsApp</h2>
                 <p className="mt-1 text-sm text-fg-muted">
-                  Your WhatsApp connection is managed by Camluk. You do not need to enter Meta API
-                  credentials here.
+                  Your WhatsApp connection is managed by the EzGro team. You do not need to enter
+                  Meta API credentials here.
                 </p>
                 <div className="mt-5 flex flex-col gap-3 rounded-xl border border-line bg-bg/60 p-5 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="text-sm font-medium">WhatsApp Business connection</p>
                     <p className="mt-1 text-xs text-fg-subtle">
-                      Contact Camluk when you want to connect or change a WhatsApp Business number.
+                      Contact the EzGro team when you want to connect or change a WhatsApp Business
+                      number.
                     </p>
                   </div>
                   <span className="rounded-full border border-line-strong px-3 py-1.5 text-xs text-fg-muted">
-                    Camluk managed
+                    Managed for you
                   </span>
                 </div>
               </section>
@@ -178,12 +179,12 @@ export default function SettingsPage() {
               <section className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
                 <h2 className="text-lg font-semibold">AI</h2>
                 <p className="mt-1 text-sm text-fg-muted">
-                  AI is optional. If enabled for your business, Camluk configures the provider and
-                  protects the required credentials.
+                  AI is optional. If enabled for your business, the EzGro team configures the
+                  provider and protects the required credentials.
                 </p>
                 <div className="mt-5 rounded-xl border border-line bg-bg/60 p-5 text-sm text-fg-muted">
-                  AI fallback configuration is managed by Camluk and is not exposed as a business
-                  API-key setting.
+                  AI fallback configuration is managed by the EzGro team and is not exposed as a
+                  business API-key setting.
                 </div>
               </section>
 

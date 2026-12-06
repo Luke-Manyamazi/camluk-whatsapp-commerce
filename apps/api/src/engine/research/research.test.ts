@@ -68,7 +68,7 @@ test("robots.txt: specific agent group, longest match, allow wins ties, wildcard
       "User-agent: *",
       "Disallow: /",
       "",
-      "User-agent: CamlukResearchBot",
+      "User-agent: EzGroResearchBot",
       "Disallow: /private",
       "Allow: /private/public-page",
       "Disallow: /*.pdf$",

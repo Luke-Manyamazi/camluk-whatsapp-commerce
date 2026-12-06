@@ -9,11 +9,11 @@ import { QueryProvider } from "@/lib/query";
 
 export const metadata: Metadata = {
   title: {
-    default: "Camluk — WhatsApp commerce and AI growth for African businesses",
-    template: "%s · Camluk",
+    default: "EzGro BusinessOS: WhatsApp sales, CRM and AI growth for African businesses",
+    template: "%s · EzGro BusinessOS",
   },
   description:
-    "Camluk runs your WhatsApp sales, CRM and an AI engine that finds, qualifies and pitches new customers — with your approval at every step.",
+    "EzGro BusinessOS runs your WhatsApp sales, CRM and an AI engine that finds, qualifies and pitches new customers — with your approval at every step.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

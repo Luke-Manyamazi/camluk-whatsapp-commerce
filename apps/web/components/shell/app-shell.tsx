@@ -45,7 +45,7 @@ import { NAV_GROUPS, isActive, platformNavGroups, type NavItem } from "./nav";
 export type ShellVariant = "business" | "platform";
 const VariantContext = createContext<ShellVariant>("business");
 
-/** Navigation for the current area: the business app or the Camluk platform. */
+/** Navigation for the current area: the business app or the EzGro platform console. */
 function useNavGroups() {
   const variant = useContext(VariantContext);
   const pathname = usePathname();
@@ -549,7 +549,7 @@ function DemoBanner() {
         href="/#contact"
         className="hidden shrink-0 rounded-lg bg-brand-fg/90 px-2.5 py-1 text-[11px] text-white transition hover:bg-brand-fg sm:inline"
       >
-        Get Camluk
+        Get EzGro
       </Link>
       <button
         type="button"

@@ -14,7 +14,7 @@ import type { HelpGuide } from "./types";
 export const BUSINESS_GUIDE: HelpGuide = {
   title: "Business owner's guide",
   description:
-    "How to run your business on Camluk: WhatsApp conversations, leads, customers, automation and the AI Business Engine.",
+    "How to run your business on EzGro BusinessOS: WhatsApp conversations, leads, customers, automation and the AI Business Engine.",
   sections: [
     {
       id: "getting-started",
@@ -26,16 +26,16 @@ export const BUSINESS_GUIDE: HelpGuide = {
           id: "sign-in",
           title: "Sign in for the first time",
           summary:
-            "Camluk sets up your workspace and sends the owner an email invite. You choose your own password from that email.",
+            "The EzGro team sets up your workspace and sends the owner an email invite. You choose your own password from that email.",
           steps: [
-            "Open the invite email from Camluk and click the link.",
+            "Open the invite email from EzGro BusinessOS and click the link.",
             "Choose a password (at least 8 characters) and save it.",
             "Sign in at the business sign-in page with your email and new password.",
             "A short tour starts on your first visit. Follow it, or click Skip tour to explore on your own.",
           ],
           tips: [
             "Forgot your password? Click “Forgot your password?” on the sign-in page and we'll email you a reset link.",
-            "The staff sign-in is only for Camluk employees. Business accounts always use the business sign-in.",
+            "The staff sign-in is only for Camluk Technologies employees. Business accounts always use the business sign-in.",
           ],
           link: { href: "/dashboard", label: "Go to your dashboard" },
         },
@@ -62,7 +62,7 @@ export const BUSINESS_GUIDE: HelpGuide = {
             "Admin: day-to-day management: approvals, reply wording, change requests, engine settings.",
             "Member: works conversations, leads and customers; can't approve campaigns or change settings.",
           ],
-          tips: ["To add or remove team members, ask Camluk support."],
+          tips: ["To add or remove team members, ask the EzGro team."],
         },
         {
           id: "restart-tour",
@@ -211,7 +211,7 @@ export const BUSINESS_GUIDE: HelpGuide = {
       title: "WhatsApp automation",
       icon: Bot,
       intro:
-        "Camluk sets up rules that answer common questions, create leads and hand chats to your team. You review them and fine-tune the wording.",
+        "The EzGro team sets up rules that answer common questions, create leads and hand chats to your team. You review them and fine-tune the wording.",
       articles: [
         {
           id: "how-rules-work",
@@ -228,24 +228,24 @@ export const BUSINESS_GUIDE: HelpGuide = {
           id: "edit-reply",
           title: "Edit a reply's wording",
           summary:
-            "Owners and admins can change what a rule says. When it's sent is managed by Camluk.",
+            "Owners and admins can change what a rule says. When it's sent is managed by the EzGro team.",
           steps: [
             "Open Automation.",
             "Find the rule and click Edit wording under Customer reply.",
             "Change the text (up to 1000 characters) and click Save reply.",
           ],
-          tips: ["Every edit is recorded, so Camluk can see who changed what and when."],
+          tips: ["Every edit is recorded, so the EzGro team can see who changed what and when."],
         },
         {
           id: "change-request",
-          title: "Ask Camluk for a change",
+          title: "Ask the EzGro team for a change",
           summary:
             "Need a new enquiry type, different keywords or a new workflow? Send a change request and track it.",
           steps: [
             "Open Automation.",
             "In “Need a change?”, describe what the assistant should do differently.",
             "Optionally pick the rule it's about, then click Send request.",
-            "Follow progress under Your requests: Open, In progress, Done or Declined, with Camluk's reply.",
+            "Follow progress under Your requests: Open, In progress, Done or Declined, with the EzGro team's reply.",
           ],
         },
       ],
@@ -361,8 +361,8 @@ export const BUSINESS_GUIDE: HelpGuide = {
           id: "whatsapp-connection",
           title: "Your WhatsApp connection",
           summary:
-            "Camluk connects and maintains your WhatsApp Business number. Settings shows whether it's connected.",
-          tips: ["If messages stop arriving, contact Camluk support."],
+            "The EzGro team connects and maintains your WhatsApp Business number. Settings shows whether it's connected.",
+          tips: ["If messages stop arriving, contact the EzGro team."],
         },
       ],
     },
@@ -401,7 +401,7 @@ export const BUSINESS_GUIDE: HelpGuide = {
             "Check the chat isn't in Human handoff or Closed.",
             "Check Settings → Automation is enabled.",
             "Check the message contains one of the rule's keywords (see Automation).",
-            "Still stuck? Send Camluk a change request from Automation.",
+            "Still stuck? Send the EzGro team a change request from Automation.",
           ],
         },
       ],

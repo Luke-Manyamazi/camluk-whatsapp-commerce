@@ -47,9 +47,9 @@ export default function CampaignPreview({ payload }: { payload: CampaignPayload 
         </div>
       </div>
       <p className="text-xs text-fg-muted">
-        These are the exact emails that will be sent. When sending is enabled, the system adds
-        Camluk&apos;s contact details and an unsubscribe link to each one. Changing any email after
-        approval needs a new approval.
+        These are the exact emails that will be sent. When sending is enabled, the system adds your
+        business&apos;s contact details and an unsubscribe link to each one. Changing any email
+        after approval needs a new approval.
       </p>
       <ol className="space-y-3">
         {payload.recipients.map((recipient, index) => (

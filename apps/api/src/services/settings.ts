@@ -25,9 +25,8 @@ export type UpdateBusinessSettingsInput = Partial<
 const defaultSettings = {
   automation_enabled: true,
   default_response:
-    "Thanks for contacting Camluk Technologies. We have received your message and will get back to you shortly.",
-  human_handoff_message:
-    "Thanks. I’m connecting you with a member of the Camluk Technologies team.",
+    "Thanks for your message. We have received it and will get back to you shortly.",
+  human_handoff_message: "Thanks. I’m connecting you with a member of our team.",
   auto_create_leads: true,
   default_lead_status: "new",
   ai_fallback_enabled: false,

@@ -14,7 +14,7 @@ export default function LoginPage() {
         <SignInForm portal="business" />
       </Suspense>
       <p className="mt-8 rounded-2xl border border-line bg-surface-2/60 p-4 text-center text-sm text-fg-muted">
-        New to Camluk?{" "}
+        New to EzGro?{" "}
         <Link href="/demo" className="font-semibold text-brand-ink hover:underline">
           Try the live demo
         </Link>{" "}
