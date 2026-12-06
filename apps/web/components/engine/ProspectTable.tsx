@@ -4,12 +4,12 @@ import StatusBadge from "./StatusBadge";
 
 export default function ProspectTable({ prospects }: { prospects: ProspectSummary[] }) {
   if (prospects.length === 0) {
-    return <p className="p-6 text-sm text-slate-400">No prospects yet.</p>;
+    return <p className="p-6 text-sm text-fg-muted">No prospects yet.</p>;
   }
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[720px] text-left text-sm">
-        <thead className="border-b border-slate-800 text-xs uppercase tracking-wide text-slate-500">
+        <thead className="border-b border-line text-xs uppercase tracking-wide text-fg-subtle">
           <tr>
             <th className="px-5 py-3 font-medium">Business</th>
             <th className="px-5 py-3 font-medium">What we know</th>
@@ -18,9 +18,9 @@ export default function ProspectTable({ prospects }: { prospects: ProspectSummar
             <th className="px-5 py-3 font-medium">Status</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-800">
+        <tbody className="divide-y divide-line">
           {prospects.map((prospect) => (
-            <tr key={prospect.id} className="hover:bg-slate-800/40">
+            <tr key={prospect.id} className="hover:bg-surface-2/40">
               <td className="px-5 py-4 align-top">
                 <Link
                   href={`/engine/prospects/${prospect.id}`}
@@ -28,17 +28,17 @@ export default function ProspectTable({ prospects }: { prospects: ProspectSummar
                 >
                   {prospect.name}
                 </Link>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-fg-subtle">
                   {[prospect.primary_domain, prospect.city, prospect.industry]
                     .filter(Boolean)
                     .join(" · ") || "No website"}
                 </p>
               </td>
-              <td className="max-w-md px-5 py-4 align-top text-slate-300">
+              <td className="max-w-md px-5 py-4 align-top text-fg-soft">
                 <p className="line-clamp-2">{prospect.summary ?? "Not researched yet."}</p>
               </td>
-              <td className="px-5 py-4 align-top text-slate-300">{prospect.evidence_count}</td>
-              <td className="px-5 py-4 align-top text-slate-300">{prospect.contact_count}</td>
+              <td className="px-5 py-4 align-top text-fg-soft">{prospect.evidence_count}</td>
+              <td className="px-5 py-4 align-top text-fg-soft">{prospect.contact_count}</td>
               <td className="px-5 py-4 align-top">
                 <StatusBadge status={prospect.status} />
               </td>

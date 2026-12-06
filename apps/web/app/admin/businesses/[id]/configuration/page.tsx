@@ -29,7 +29,7 @@ type Channel = {
 };
 
 const input =
-  "mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-slate-500";
+  "mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2.5 text-sm text-fg outline-none focus:border-brand";
 
 export default function BusinessConfigurationPage() {
   const { id } = useParams<{ id: string }>();
@@ -215,17 +215,14 @@ export default function BusinessConfigurationPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
-      <header className="border-b border-slate-800 bg-slate-900/80 px-5 py-5 sm:px-8">
+    <div>
+      <header className="border-b border-line bg-surface/80 px-5 py-5 sm:px-8">
         <div className="mx-auto max-w-6xl">
-          <Link
-            href={`/admin/businesses/${id}`}
-            className="text-xs text-slate-400 hover:text-white"
-          >
+          <Link href={`/admin/businesses/${id}`} className="text-xs text-fg-muted hover:text-fg">
             ← Business
           </Link>
           <h1 className="mt-3 text-2xl font-bold">Camluk-managed configuration</h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-fg-muted">
             Technical automation and WhatsApp configuration for this tenant. Business users do not
             need access to these controls.
           </p>
@@ -234,47 +231,44 @@ export default function BusinessConfigurationPage() {
       <div className="mx-auto max-w-6xl space-y-6 p-5 sm:p-8">
         {(error || message) && (
           <div
-            className={`rounded-xl border px-4 py-3 text-sm ${error ? "border-red-500/20 bg-red-500/10 text-red-400" : "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"}`}
+            className={`rounded-xl border px-4 py-3 text-sm ${error ? "border-danger/20 bg-danger/10 text-danger" : "border-success/20 bg-success/10 text-success"}`}
           >
             {error || message}
           </div>
         )}
         {loading ? (
-          <div className="py-12 text-center text-sm text-slate-500">Loading configuration...</div>
+          <div className="py-12 text-center text-sm text-fg-subtle">Loading configuration...</div>
         ) : (
           <>
-            <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
+            <section className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="font-semibold">Automation rules</h2>
-                  <p className="mt-1 text-sm text-slate-400">
+                  <p className="mt-1 text-sm text-fg-muted">
                     Configure how incoming customer messages are handled.
                   </p>
                 </div>
-                <span className="rounded-full border border-slate-700 px-3 py-1.5 text-xs text-slate-400">
+                <span className="rounded-full border border-line-strong px-3 py-1.5 text-xs text-fg-muted">
                   {rules.filter((r) => r.enabled).length} active
                 </span>
               </div>
               <div className="mt-5 space-y-3">
                 {rules.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"
-                  >
+                  <div key={item.id} className="rounded-xl border border-line bg-bg/60 p-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                       <div>
                         <div className="flex flex-wrap gap-2">
                           <span className="font-medium">{item.name}</span>
                           <span
-                            className={`rounded-full px-2 py-1 text-xs ${item.enabled ? "bg-emerald-500/10 text-emerald-400" : "bg-slate-800 text-slate-500"}`}
+                            className={`rounded-full px-2 py-1 text-xs ${item.enabled ? "bg-success/10 text-success" : "bg-surface-2 text-fg-subtle"}`}
                           >
                             {item.enabled ? "Active" : "Paused"}
                           </span>
                         </div>
-                        <p className="mt-1 text-sm text-slate-400">
+                        <p className="mt-1 text-sm text-fg-muted">
                           {item.description || "No description"}
                         </p>
-                        <p className="mt-2 text-xs text-slate-500">
+                        <p className="mt-2 text-xs text-fg-subtle">
                           Keywords: {item.keywords.join(", ") || "none"} · Action:{" "}
                           {item.action_type.replaceAll("_", " ")}
                         </p>
@@ -282,19 +276,19 @@ export default function BusinessConfigurationPage() {
                       <div className="flex gap-2">
                         <button
                           onClick={() => void toggleRule(item)}
-                          className="rounded-lg border border-slate-700 px-3 py-2 text-xs"
+                          className="rounded-lg border border-line-strong px-3 py-2 text-xs"
                         >
                           {item.enabled ? "Pause" : "Enable"}
                         </button>
                         <button
                           onClick={() => editRule(item)}
-                          className="rounded-lg border border-slate-700 px-3 py-2 text-xs"
+                          className="rounded-lg border border-line-strong px-3 py-2 text-xs"
                         >
                           Edit
                         </button>
                         <button
                           onClick={() => void deleteRule(item)}
-                          className="rounded-lg border border-red-500/20 px-3 py-2 text-xs text-red-300"
+                          className="rounded-lg border border-danger/20 px-3 py-2 text-xs text-danger"
                         >
                           Delete
                         </button>
@@ -303,15 +297,12 @@ export default function BusinessConfigurationPage() {
                   </div>
                 ))}
               </div>
-              <form
-                onSubmit={saveRule}
-                className="mt-6 rounded-xl border border-slate-800 bg-slate-950 p-5"
-              >
+              <form onSubmit={saveRule} className="mt-6 rounded-xl border border-line bg-bg p-5">
                 <h3 className="font-medium">
                   {editingRule ? "Edit automation" : "Add automation"}
                 </h3>
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-fg-muted">
                     Name
                     <input
                       required
@@ -321,7 +312,7 @@ export default function BusinessConfigurationPage() {
                       placeholder="Product enquiry"
                     />
                   </label>
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-fg-muted">
                     Priority
                     <input
                       type="number"
@@ -330,7 +321,7 @@ export default function BusinessConfigurationPage() {
                       className={input}
                     />
                   </label>
-                  <label className="text-xs text-slate-400 md:col-span-2">
+                  <label className="text-xs text-fg-muted md:col-span-2">
                     Description
                     <textarea
                       value={rule.description}
@@ -339,7 +330,7 @@ export default function BusinessConfigurationPage() {
                       className={input}
                     />
                   </label>
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-fg-muted">
                     Keywords
                     <input
                       required
@@ -349,7 +340,7 @@ export default function BusinessConfigurationPage() {
                       placeholder="price, cost, how much"
                     />
                   </label>
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-fg-muted">
                     Action
                     <select
                       value={rule.actionType}
@@ -364,7 +355,7 @@ export default function BusinessConfigurationPage() {
                       <option value="human_handoff">Human handoff</option>
                     </select>
                   </label>
-                  <label className="text-xs text-slate-400 md:col-span-2">
+                  <label className="text-xs text-fg-muted md:col-span-2">
                     Reply
                     <textarea
                       value={rule.responseText}
@@ -378,7 +369,7 @@ export default function BusinessConfigurationPage() {
                 <div className="mt-4 flex gap-2">
                   <button
                     disabled={saving}
-                    className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50"
+                    className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-fg disabled:opacity-50"
                   >
                     {saving ? "Saving..." : editingRule ? "Update automation" : "Create automation"}
                   </button>
@@ -386,7 +377,7 @@ export default function BusinessConfigurationPage() {
                     <button
                       type="button"
                       onClick={resetRule}
-                      className="rounded-lg border border-slate-700 px-4 py-2 text-sm"
+                      className="rounded-lg border border-line-strong px-4 py-2 text-sm"
                     >
                       Cancel
                     </button>
@@ -395,35 +386,32 @@ export default function BusinessConfigurationPage() {
               </form>
             </section>
 
-            <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
+            <section className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="font-semibold">WhatsApp channels</h2>
-                  <p className="mt-1 text-sm text-slate-400">
+                  <p className="mt-1 text-sm text-fg-muted">
                     Connect and maintain Meta WhatsApp Business numbers on behalf of the business.
                   </p>
                 </div>
-                <span className="rounded-full border border-slate-700 px-3 py-1.5 text-xs text-slate-400">
+                <span className="rounded-full border border-line-strong px-3 py-1.5 text-xs text-fg-muted">
                   {channels.length} channel{channels.length === 1 ? "" : "s"}
                 </span>
               </div>
               <div className="mt-5 space-y-3">
                 {channels.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-xl border border-slate-800 bg-slate-950/60 p-4"
-                  >
+                  <div key={item.id} className="rounded-xl border border-line bg-bg/60 p-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                       <div>
                         <div className="flex flex-wrap gap-2">
                           <span className="font-medium">{item.name}</span>
                           <span
-                            className={`rounded-full px-2 py-1 text-xs ${item.active ? "bg-emerald-500/10 text-emerald-400" : "bg-slate-800 text-slate-500"}`}
+                            className={`rounded-full px-2 py-1 text-xs ${item.active ? "bg-success/10 text-success" : "bg-surface-2 text-fg-subtle"}`}
                           >
                             {item.active ? "Active" : "Inactive"}
                           </span>
                         </div>
-                        <p className="mt-2 text-xs text-slate-500">
+                        <p className="mt-2 text-xs text-fg-subtle">
                           Phone number ID: {item.phone_number_id} · Graph API:{" "}
                           {item.graph_api_version}
                         </p>
@@ -431,13 +419,13 @@ export default function BusinessConfigurationPage() {
                       <div className="flex gap-2">
                         <button
                           onClick={() => editChannel(item)}
-                          className="rounded-lg border border-slate-700 px-3 py-2 text-xs"
+                          className="rounded-lg border border-line-strong px-3 py-2 text-xs"
                         >
                           Edit
                         </button>
                         <button
                           onClick={() => void toggleChannel(item)}
-                          className="rounded-lg border border-slate-700 px-3 py-2 text-xs"
+                          className="rounded-lg border border-line-strong px-3 py-2 text-xs"
                         >
                           {item.active ? "Deactivate" : "Activate"}
                         </button>
@@ -446,16 +434,13 @@ export default function BusinessConfigurationPage() {
                   </div>
                 ))}
               </div>
-              <form
-                onSubmit={saveChannel}
-                className="mt-6 rounded-xl border border-slate-800 bg-slate-950 p-5"
-              >
+              <form onSubmit={saveChannel} className="mt-6 rounded-xl border border-line bg-bg p-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-medium">
                       {editingChannel ? "Edit WhatsApp channel" : "Connect WhatsApp channel"}
                     </h3>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-fg-subtle">
                       Secrets are encrypted and are never returned to the UI.
                     </p>
                   </div>
@@ -463,14 +448,14 @@ export default function BusinessConfigurationPage() {
                     <button
                       type="button"
                       onClick={resetChannel}
-                      className="text-xs text-slate-400 underline"
+                      className="text-xs text-fg-muted underline"
                     >
                       Cancel
                     </button>
                   )}
                 </div>
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-fg-muted">
                     Channel name
                     <input
                       required
@@ -479,7 +464,7 @@ export default function BusinessConfigurationPage() {
                       className={input}
                     />
                   </label>
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-fg-muted">
                     WhatsApp Business Account ID
                     <input
                       required
@@ -490,7 +475,7 @@ export default function BusinessConfigurationPage() {
                       className={input}
                     />
                   </label>
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-fg-muted">
                     Phone number ID
                     <input
                       required
@@ -499,7 +484,7 @@ export default function BusinessConfigurationPage() {
                       className={input}
                     />
                   </label>
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-fg-muted">
                     Graph API version
                     <input
                       value={channel.graphApiVersion}
@@ -507,7 +492,7 @@ export default function BusinessConfigurationPage() {
                       className={input}
                     />
                   </label>
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-fg-muted">
                     Access token
                     <input
                       type="password"
@@ -520,7 +505,7 @@ export default function BusinessConfigurationPage() {
                       }
                     />
                   </label>
-                  <label className="text-xs text-slate-400">
+                  <label className="text-xs text-fg-muted">
                     Verify token
                     <input
                       type="password"
@@ -536,7 +521,7 @@ export default function BusinessConfigurationPage() {
                 </div>
                 <button
                   disabled={saving}
-                  className="mt-4 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50"
+                  className="mt-4 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-fg disabled:opacity-50"
                 >
                   {saving ? "Saving..." : editingChannel ? "Save channel" : "Connect channel"}
                 </button>
@@ -545,6 +530,6 @@ export default function BusinessConfigurationPage() {
           </>
         )}
       </div>
-    </main>
+    </div>
   );
 }

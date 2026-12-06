@@ -129,16 +129,12 @@ export default function BusinessOnboardingPage() {
   }
 
   if (loading) {
-    return (
-      <main className="min-h-screen bg-slate-950 p-8 text-slate-400">Loading onboarding...</main>
-    );
+    return <main className="min-h-screen bg-bg p-8 text-fg-muted">Loading onboarding...</main>;
   }
 
   if (!onboarding || !readiness) {
     return (
-      <main className="min-h-screen bg-slate-950 p-8 text-red-300">
-        {error || "Business not found."}
-      </main>
+      <main className="min-h-screen bg-bg p-8 text-danger">{error || "Business not found."}</main>
     );
   }
 
@@ -154,27 +150,27 @@ export default function BusinessOnboardingPage() {
   const configHref = `${businessHref}/configuration`;
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
-      <header className="border-b border-slate-800 bg-slate-900/80 px-5 py-5 sm:px-8">
+    <main className="min-h-screen bg-bg text-fg">
+      <header className="border-b border-line bg-surface/80 px-5 py-5 sm:px-8">
         <div className="mx-auto max-w-5xl">
-          <Link href={businessHref} className="text-xs text-slate-400 hover:text-white">
+          <Link href={businessHref} className="text-xs text-fg-muted hover:text-fg">
             ← Business
           </Link>
           <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-400">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-info">
                 Business onboarding
               </p>
               <h1 className="mt-1 text-2xl font-bold">Set up {readiness.business.name}</h1>
-              <p className="mt-1 text-sm text-slate-400">
+              <p className="mt-1 text-sm text-fg-muted">
                 Complete the setup once, verify it, then hand the workspace over to the business.
               </p>
             </div>
             <span
               className={`rounded-full border px-3 py-2 text-xs font-medium ${
                 allReady
-                  ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-                  : "border-slate-700 text-slate-400"
+                  ? "border-success/20 bg-success/10 text-success"
+                  : "border-line-strong text-fg-muted"
               }`}
             >
               {allReady ? "Ready" : `${completed} of ${steps.length} complete`}
@@ -185,24 +181,24 @@ export default function BusinessOnboardingPage() {
 
       <div className="mx-auto max-w-5xl space-y-6 p-5 sm:p-8">
         {error && (
-          <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+          <div className="rounded-lg border border-danger/20 bg-danger/10 p-4 text-sm text-danger">
             {error}
           </div>
         )}
 
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
+        <section className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-semibold">Setup progress</h2>
-              <p className="mt-1 text-sm text-slate-400">
+              <p className="mt-1 text-sm text-fg-muted">
                 Camluk-managed setup checklist for this tenant.
               </p>
             </div>
-            <span className="text-sm text-slate-400">
+            <span className="text-sm text-fg-muted">
               {completed}/{steps.length}
             </span>
           </div>
-          <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-800">
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-2">
             <div
               className="h-full rounded-full bg-emerald-500 transition-all"
               style={{ width: `${(completed / steps.length) * 100}%` }}
@@ -212,13 +208,16 @@ export default function BusinessOnboardingPage() {
 
         <section className="space-y-3">
           {derived.map((step, index) => (
-            <div key={step.key} className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+            <div
+              key={step.key}
+              className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-5"
+            >
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 <div
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-sm font-bold ${
                     step.complete
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                      : "border-slate-700 bg-slate-950 text-slate-500"
+                      ? "border-success/30 bg-success/10 text-success"
+                      : "border-line-strong bg-bg text-fg-subtle"
                   }`}
                 >
                   {step.complete ? "✓" : index + 1}
@@ -229,27 +228,25 @@ export default function BusinessOnboardingPage() {
                     <h3 className="font-medium">{step.title}</h3>
                     <span
                       className={`rounded-full px-2 py-1 text-[11px] ${
-                        step.complete
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : "bg-slate-800 text-slate-500"
+                        step.complete ? "bg-success/10 text-success" : "bg-surface-2 text-fg-subtle"
                       }`}
                     >
                       {step.complete ? "Complete" : "Pending"}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-slate-400">{step.description}</p>
+                  <p className="mt-1 text-sm text-fg-muted">{step.description}</p>
                   {step.key === "services_completed" && (
-                    <p className="mt-2 text-xs text-slate-500">
+                    <p className="mt-2 text-xs text-fg-subtle">
                       {readiness.counts.services} service(s) configured.
                     </p>
                   )}
                   {step.key === "whatsapp_completed" && (
-                    <p className="mt-2 text-xs text-slate-500">
+                    <p className="mt-2 text-xs text-fg-subtle">
                       {readiness.counts.whatsappChannels} active WhatsApp channel(s).
                     </p>
                   )}
                   {step.key === "automation_completed" && (
-                    <p className="mt-2 text-xs text-slate-500">
+                    <p className="mt-2 text-xs text-fg-subtle">
                       {readiness.counts.activeAutomationRules} active automation rule(s).
                     </p>
                   )}
@@ -262,7 +259,7 @@ export default function BusinessOnboardingPage() {
                         ? configHref
                         : businessHref
                     }
-                    className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800"
+                    className="rounded-lg border border-line-strong px-3 py-2 text-xs text-fg-soft hover:bg-surface-2"
                   >
                     {step.complete ? "View" : "Open"} →
                   </Link>
@@ -270,7 +267,7 @@ export default function BusinessOnboardingPage() {
                     <button
                       disabled={saving === step.key}
                       onClick={() => void markComplete(step.key)}
-                      className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-950 disabled:opacity-50"
+                      className="rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-brand-fg disabled:opacity-50"
                     >
                       {saving === step.key ? "Saving..." : "Mark complete"}
                     </button>
@@ -281,26 +278,23 @@ export default function BusinessOnboardingPage() {
           ))}
         </section>
 
-        <section
-          id="verification"
-          className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-6"
-        >
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-400">
+        <section id="verification" className="rounded-xl border border-info/20 bg-info/5 p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-info">
             Test & go live
           </p>
           <h2 className="mt-1 font-semibold">Final verification</h2>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-fg-muted">
             Before marking this complete, verify the actual production path: inbound WhatsApp →
             customer → conversation → automation → outbound reply → sent/delivered/read callbacks.
           </p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-slate-800 bg-slate-950 p-4">
+            <div className="rounded-lg border border-line bg-bg p-4">
               <p className="text-sm font-medium">Business status</p>
-              <p className="mt-1 text-xs capitalize text-slate-500">{readiness.business.status}</p>
+              <p className="mt-1 text-xs capitalize text-fg-subtle">{readiness.business.status}</p>
             </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-950 p-4">
+            <div className="rounded-lg border border-line bg-bg p-4">
               <p className="text-sm font-medium">WhatsApp channels</p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-fg-subtle">
                 {readiness.counts.whatsappChannels} active
               </p>
             </div>
@@ -309,7 +303,7 @@ export default function BusinessOnboardingPage() {
             <button
               disabled={saving === "verification_completed"}
               onClick={() => void markComplete("verification_completed")}
-              className="rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-50"
+              className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-fg disabled:opacity-50"
             >
               {saving === "verification_completed"
                 ? "Saving..."
@@ -318,7 +312,7 @@ export default function BusinessOnboardingPage() {
                   : "Mark verification complete"}
             </button>
             {allReady && (
-              <span className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-400">
+              <span className="rounded-lg border border-success/20 bg-success/10 px-4 py-2.5 text-sm text-success">
                 🟢 Business ready for handover
               </span>
             )}
@@ -326,7 +320,7 @@ export default function BusinessOnboardingPage() {
         </section>
 
         {onboarding.completed_at && (
-          <p className="text-center text-xs text-slate-600">
+          <p className="text-center text-xs text-fg-subtle">
             Onboarding completed {new Date(onboarding.completed_at).toLocaleString()}.
           </p>
         )}

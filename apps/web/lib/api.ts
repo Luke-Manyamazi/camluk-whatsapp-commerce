@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { demoFetch, isDemoMode } from "@/lib/demo";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "https://camluk-whatsapp-commerce-api.onrender.com"
@@ -24,6 +25,8 @@ export function clearActiveBusinessId(): void {
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  // The live demo answers from sample data and never calls the API.
+  if (isDemoMode()) return (await demoFetch(path, options)) as T;
   const {
     data: { session },
   } = await supabase.auth.getSession();

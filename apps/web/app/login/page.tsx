@@ -71,26 +71,26 @@ export default function LoginPage() {
       return;
     }
 
-    router.replace("/");
+    router.replace("/dashboard");
     router.refresh();
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
+    <main className="flex min-h-screen items-center justify-center bg-bg px-4">
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-8 shadow-xl">
         <div className="mb-8">
-          <h1 className="text-2xl font-bold text-white">Camluk</h1>
-          <p className="mt-1 text-sm text-slate-400">WhatsApp Commerce</p>
+          <h1 className="text-2xl font-bold text-fg">Camluk</h1>
+          <p className="mt-1 text-sm text-fg-muted">WhatsApp Commerce</p>
         </div>
 
         <div className="mb-6">
-          <h2 className="text-xl font-semibold text-white">Sign in</h2>
-          <p className="mt-1 text-sm text-slate-400">Sign in to access your Camluk workspace.</p>
+          <h2 className="text-xl font-semibold text-fg">Sign in</h2>
+          <p className="mt-1 text-sm text-fg-muted">Sign in to access your Camluk workspace.</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="email" className="mb-2 block text-sm font-medium text-fg-soft">
               Email
             </label>
             <input
@@ -100,13 +100,13 @@ export default function LoginPage() {
               onChange={(event) => setEmail(event.target.value)}
               required
               autoComplete="email"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-slate-500"
+              className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-fg outline-none transition focus:border-brand"
               placeholder="you@example.com"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="password" className="mb-2 block text-sm font-medium text-fg-soft">
               Password
             </label>
             <input
@@ -116,13 +116,13 @@ export default function LoginPage() {
               onChange={(event) => setPassword(event.target.value)}
               required
               autoComplete="current-password"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-slate-500"
+              className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-fg outline-none transition focus:border-brand"
               placeholder="••••••••"
             />
           </div>
 
           {error && (
-            <div className="rounded-lg border border-red-900 bg-red-950/50 px-4 py-3 text-sm text-red-300">
+            <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
               {error}
             </div>
           )}
@@ -130,7 +130,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-white px-4 py-3 font-medium text-slate-900 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-lg bg-brand px-4 py-3 font-medium text-brand-fg transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "Signing in..." : "Sign in"}
           </button>
@@ -139,7 +139,7 @@ export default function LoginPage() {
         <div className="mt-5 text-center">
           <Link
             href="/forgot-password"
-            className="text-sm text-slate-400 underline-offset-4 hover:text-white hover:underline"
+            className="text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline"
           >
             Forgot your password?
           </Link>
