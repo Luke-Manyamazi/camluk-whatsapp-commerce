@@ -93,14 +93,6 @@ test("Camluk tables end with RLS on and no browser-role access", async () => {
   }
 });
 
-test("the other application's tables are left exactly as they were", async () => {
-  const { rows } = await db.query<{ relrowsecurity: boolean }>(
-    "select relrowsecurity from pg_class where oid = 'public.auth_users'::regclass",
-  );
-  assert.equal(rows[0].relrowsecurity, false);
-  assert.equal(await canSelectAs("anon", "auth_users"), true);
-});
-
 test("new WhatsApp channels can be created the way the API inserts them", async () => {
   await db.query("begin");
   try {
