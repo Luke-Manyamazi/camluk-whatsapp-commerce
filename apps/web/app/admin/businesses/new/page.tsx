@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default function CreateBusinessPage() {
   const router = useRouter();
@@ -57,25 +58,16 @@ export default function CreateBusinessPage() {
   }
 
   return (
-    <div>
-      <header className="border-b border-line bg-surface/80 px-5 py-5 sm:px-8">
-        <div className="mx-auto max-w-3xl">
-          <Link href="/admin" className="text-xs text-fg-muted hover:text-fg">
-            ← Platform Control Centre
-          </Link>
-          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-info">
-            Camluk Platform
-          </p>
-          <h1 className="mt-1 text-2xl font-bold">Create Business</h1>
-          <p className="mt-1 text-sm text-fg-muted">
-            Create a tenant and its first owner in one protected workflow.
-          </p>
-        </div>
-      </header>
-      <div className="mx-auto max-w-3xl p-5 sm:p-8">
+    <div className="space-y-6 p-4 md:p-8">
+      <PageHeader
+        eyebrow="Platform"
+        title="Create a business"
+        description="Create a tenant and its first owner in one protected workflow."
+      />
+      <div className="max-w-3xl">
         <form
           onSubmit={submit}
-          className="space-y-6 rounded-2xl border border-line bg-surface p-6 sm:p-8"
+          className="space-y-6 rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-[var(--shadow-card)] sm:p-8"
         >
           <section>
             <h2 className="font-semibold">Business</h2>
