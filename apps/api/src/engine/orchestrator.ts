@@ -4,6 +4,7 @@ import { type Queryable, withTransaction } from "./db.js";
 import { recordAudit, recordTaskEvent } from "./governance/audit.js";
 import type { ApprovalRequest } from "./governance/approvals.js";
 import { applyCampaignDecision } from "./growth/campaigns.js";
+import { createMessagesForApprovedCampaign } from "./outreach/messages.js";
 
 export interface PlanStep {
   step: string;
@@ -212,6 +213,7 @@ export async function applyApprovalToObjective(
   approval: ApprovalRequest,
 ): Promise<void> {
   await applyCampaignDecision(db, approval);
+  const scheduled = await createMessagesForApprovedCampaign(db, approval);
   if (!approval.objective_id) return;
   if (approval.status === "rejected") {
     await db.query(
@@ -225,16 +227,32 @@ export async function applyApprovalToObjective(
     return;
   }
   if (approval.status === "approved") {
-    // Milestone 1 ends at approval. From Milestone 5, approval enqueues outreach tasks
-    // bound to approval.payload_hash.
+    // Approval schedules the messages (bound to the approved content); the outreach
+    // sender delivers them within the business's sending window and limits.
     const pending = await db.query(
       `select 1 from public.approval_requests
         where business_id = $1 and objective_id = $2 and status = 'pending' limit 1`,
       [approval.business_id, approval.objective_id],
     );
     if (!pending.rowCount) {
+      const current = await db.query<{ result_summary: string | null }>(
+        "select result_summary from public.objectives where business_id = $1 and id = $2",
+        [approval.business_id, approval.objective_id],
+      );
+      const outcome =
+        scheduled > 0
+          ? `Approved: ${scheduled} email${scheduled === 1 ? "" : "s"} scheduled. They are sent within the sending window once outreach is switched on in Engine settings.`
+          : "Approved.";
       await setObjectiveStatus(db, approval.business_id, approval.objective_id, "completed", {
-        summary: "Approved.",
+        summary: [
+          current.rows[0]?.result_summary?.replace(
+            / A campaign is waiting for your approval\.$/,
+            "",
+          ),
+          outcome,
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
     }
   }

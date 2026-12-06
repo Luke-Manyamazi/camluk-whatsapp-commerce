@@ -43,6 +43,8 @@ export class EngineWorker {
   private readonly leaseSeconds: number;
   private readonly batchSize: number;
   private timer: NodeJS.Timeout | null = null;
+  /** Last logged error per periodic job, so a persistent failure logs every 10 minutes, not every tick. */
+  private readonly periodicErrors = new Map<string, { message: string; at: number }>();
   private running = false;
 
   constructor(private readonly options: WorkerOptions) {
@@ -64,8 +66,14 @@ export class EngineWorker {
     for (const job of this.options.periodic ?? []) {
       try {
         await job.run();
+        this.periodicErrors.delete(job.name);
       } catch (error) {
-        this.log("periodic job failed", { job: job.name, error: (error as Error).message });
+        const message = (error as Error).message;
+        const last = this.periodicErrors.get(job.name);
+        if (!last || last.message !== message || Date.now() - last.at > 600_000) {
+          this.periodicErrors.set(job.name, { message, at: Date.now() });
+          this.log("periodic job failed", { job: job.name, error: message });
+        }
       }
     }
     await db.query("select public.recover_expired_agent_tasks()");

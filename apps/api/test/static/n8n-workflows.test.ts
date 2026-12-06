@@ -6,6 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { signPayload, verifySignature } from "../../src/engine/integrations/n8n/signing.js";
 import { callbackBody } from "../../src/routes/integrations.js";
+import { inboundBatchSchema } from "../../src/engine/outreach/inbound.js";
+import crypto from "node:crypto";
 
 // Runs the JavaScript inside the importable n8n workflows (n8n/workflows/*.json) against
 // the API's own signer and callback schema, so the two sides cannot drift apart.
@@ -34,6 +36,32 @@ function runCode(
   // eslint-disable-next-line @typescript-eslint/no-implied-eval
   const fn = new Function("require", "$", "$input", "$execution", code);
   return fn(nodeRequire, $, $input, { id: 77 }) as Array<{ json: Record<string, any> }>;
+}
+
+const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor as new (
+  ...args: string[]
+) => (...args: unknown[]) => Promise<unknown>;
+
+/** Runs an async Code node with `this.helpers` and a multi-item `$input`. */
+async function runAsyncCode(
+  workflow: Workflow,
+  nodeName: string,
+  context: {
+    nodes?: Record<string, unknown>;
+    items: Array<{ json: unknown; binary?: unknown }>;
+    rawBody?: string;
+  },
+) {
+  const code = workflow.nodes.find((node) => node.name === nodeName)!.parameters.jsCode as string;
+  const $ = (name: string) => ({ first: () => ({ json: context.nodes?.[name] }) });
+  const $input = { first: () => context.items[0], all: () => context.items };
+  const self = {
+    helpers: { getBinaryDataBuffer: async () => Buffer.from(context.rawBody ?? "", "utf8") },
+  };
+  const fn = new AsyncFunction("require", "$", "$input", "$execution", code);
+  return (await fn.call(self, nodeRequire, $, $input, { id: 77 })) as Array<{
+    json: Record<string, any>;
+  }>;
 }
 
 function signedRequest(body: Record<string, unknown>, secret = SIGNING) {
@@ -166,4 +194,114 @@ test("the email step sends with an idempotency key and the stored credential", (
     value: "={{ $json.executionId }}",
   });
   assert.ok(!/re_[A-Za-z0-9]{8,}/.test(JSON.stringify(send)), "no API key in the workflow file");
+});
+
+const WHSEC_KEY = crypto.randomBytes(24);
+const WHSEC = `whsec_${WHSEC_KEY.toString("base64")}`;
+const inboundSettings = {
+  businessId: "22222222-2222-4222-8222-222222222222",
+  camlukApiUrl: "https://api.example.com/",
+  callbackSecret: CALLBACK,
+  resendWebhookSecret: WHSEC,
+};
+
+function svixSigned(event: unknown, key = WHSEC_KEY) {
+  const raw = JSON.stringify(event);
+  const id = "msg_2abc";
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = crypto
+    .createHmac("sha256", key)
+    .update(`${id}.${timestamp}.${raw}`)
+    .digest("base64");
+  return {
+    raw,
+    headers: { "svix-id": id, "svix-timestamp": timestamp, "svix-signature": `v1,${signature}` },
+  };
+}
+
+test("inbound: Resend events are accepted only with a valid provider signature", async () => {
+  const workflow = load("camluk-inbound-events.json");
+  const bounce = {
+    type: "email.bounced",
+    created_at: "2026-12-08T09:00:00.000Z",
+    data: { email_id: "re_123", to: ["info@acme.co.zw"] },
+  };
+  const signed = svixSigned(bounce);
+  const run = (headers: Record<string, string>, raw: string) =>
+    runAsyncCode(workflow, "Verify Resend signature and map", {
+      items: [{ json: { headers, body: JSON.parse(raw), settings: inboundSettings } }],
+      rawBody: raw,
+    });
+  const out = await run(signed.headers, signed.raw);
+  assert.deepEqual(out[0].json.event, {
+    id: "resend:msg_2abc",
+    type: "bounce",
+    providerMessageId: "re_123",
+    to: "info@acme.co.zw",
+    receivedAt: "2026-12-08T09:00:00.000Z",
+  });
+  await assert.rejects(
+    run(signed.headers, signed.raw.replace("re_123", "re_999")),
+    /Bad provider signature/,
+  );
+  const forged = svixSigned(bounce, crypto.randomBytes(24));
+  await assert.rejects(run(forged.headers, forged.raw), /Bad provider signature/);
+  await assert.rejects(run({}, signed.raw), /Unsigned provider event/);
+  const opened = svixSigned({ type: "email.opened", data: { email_id: "re_1" } });
+  assert.deepEqual(await run(opened.headers, opened.raw), [], "untracked event types are dropped");
+});
+
+test("inbound: mailbox replies map to events and the batch is signed for the API", async () => {
+  const workflow = load("camluk-inbound-events.json");
+  const mapped = runCode(workflow, "Map reply", {
+    nodes: {},
+    input: {
+      from: {
+        value: [{ address: "thandi@acme.co.zw", name: "Thandi" }],
+        text: "Thandi <thandi@acme.co.zw>",
+      },
+      to: "hello@camluk.co.za",
+      subject: "Re: Orders on WhatsApp",
+      text: "Yes, let's talk on Thursday.",
+      date: "2026-12-08T09:30:00.000Z",
+      messageId: "<abc@mail.acme.co.zw>",
+    },
+  });
+  assert.deepEqual(mapped[0].json.event, {
+    id: "mail:<abc@mail.acme.co.zw>",
+    type: "reply",
+    from: "thandi@acme.co.zw",
+    to: "hello@camluk.co.za",
+    subject: "Re: Orders on WhatsApp",
+    text: "Yes, let's talk on Thursday.",
+    receivedAt: "2026-12-08T09:30:00.000Z",
+  });
+
+  const signedBatch = await runAsyncCode(workflow, "Sign events for Camluk", {
+    nodes: { "Camluk settings": { settings: inboundSettings } },
+    items: [
+      mapped[0],
+      { json: { event: { id: "resend:1", type: "bounce", providerMessageId: "re_1" } } },
+    ],
+  });
+  const item = signedBatch[0].json;
+  assert.equal(item.url, "https://api.example.com/api/integrations/n8n/events");
+  assert.deepEqual(
+    verifySignature(CALLBACK, { timestamp: item.timestamp, signature: item.signature }, item.body),
+    { ok: true },
+  );
+  const parsed = inboundBatchSchema.safeParse(JSON.parse(item.body));
+  assert.ok(parsed.success, JSON.stringify(parsed.error?.issues));
+  assert.equal(parsed.data!.events.length, 2);
+});
+
+test("inbound: the settings step keeps the raw body for signature checks", async () => {
+  const workflow = load("camluk-inbound-events.json");
+  const binary = { data: { data: "eyJ9" } };
+  const out = await runAsyncCode(workflow, "Camluk settings", {
+    items: [{ json: { headers: { a: "1" } }, binary }],
+  });
+  assert.deepEqual((out[0] as { binary?: unknown }).binary, binary);
+  assert.equal(out[0].json.headers.a, "1");
+  assert.ok(out[0].json.settings.callbackSecret);
 });

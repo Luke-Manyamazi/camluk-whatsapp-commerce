@@ -18,6 +18,9 @@ import { createModelProvider } from "./engine/models/index.js";
 import { enginePeriodicJobs } from "./engine/periodic.js";
 import { n8nConfigFromEnv } from "./engine/integrations/n8n/client.js";
 import { createIntegrationsRouter, createN8nCallbackRouter } from "./routes/integrations.js";
+import { createOutreachSettingsRouter, createUnsubscribeRouter } from "./routes/outreach.js";
+import { registerOutreachHooks } from "./engine/outreach/hooks.js";
+import { replyClassifierFromEnv } from "./engine/outreach/classify.js";
 import { EngineWorker } from "./engine/queue/worker.js";
 import { createDefaultToolRegistry } from "./engine/tools/builtin.js";
 import { requireAuth } from "./middleware/auth.js";
@@ -29,6 +32,14 @@ import {
 } from "./middleware/security.js";
 
 validateProductionSecurityConfig();
+registerOutreachHooks();
+const n8nReady = () => {
+  try {
+    return n8nConfigFromEnv() !== null;
+  } catch {
+    return false;
+  }
+};
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
 const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:3000")
@@ -63,6 +74,7 @@ app.get("/api/auth/test", requireAuth, (req, res) =>
 );
 app.use("/api/whatsapp/webhook", webhookRateLimit);
 app.use("/api/integrations/n8n", webhookRateLimit);
+app.use("/api/outreach", webhookRateLimit, express.urlencoded({ extended: false, limit: "2kb" }));
 app.use("/api", apiRateLimit);
 app.use("/api/platform", platformRouter);
 app.use("/api/platform/onboarding", platformOnboardingRouter);
@@ -77,7 +89,24 @@ app.use("/api/automation", automationRouter);
 app.use("/api/settings", settingsRouter);
 app.use(
   "/api/integrations/n8n",
-  createN8nCallbackRouter({ getDb: getEnginePool, getConfig: () => n8nConfigFromEnv() }),
+  createN8nCallbackRouter({
+    getDb: getEnginePool,
+    getConfig: () => n8nConfigFromEnv(),
+    classifier: () => replyClassifierFromEnv(),
+  }),
+);
+app.use("/api/outreach", createUnsubscribeRouter({ getDb: getEnginePool }));
+app.use(
+  "/api/engine/outreach",
+  createOutreachSettingsRouter({
+    getDb: getEnginePool,
+    authenticate: requireAuth,
+    serverStatus: () => ({
+      globallyEnabled: process.env.OUTREACH_ENABLED?.trim() === "true",
+      n8nReady: n8nReady(),
+      from: process.env.OUTREACH_FROM?.trim() || null,
+    }),
+  }),
 );
 app.use(
   "/api/engine/integrations",

@@ -43,8 +43,8 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   function startEditing(current: Customer) {
     setForm({
       name: current.name,
-      phone: current.phone,
-      email: current.email,
+      phone: current.phone ?? "",
+      email: current.email ?? "",
       tags: current.tags.join(", "),
       notes: current.notes,
     });

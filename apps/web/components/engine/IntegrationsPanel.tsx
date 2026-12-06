@@ -17,6 +17,7 @@ interface Execution {
 }
 
 interface IntegrationsStatus {
+  businessId: string;
   configured: boolean;
   outreachFrom: string | null;
   workflows: Array<{ key: string; name: string; description: string; n8n_path: string }>;
@@ -74,6 +75,12 @@ export default function IntegrationsPanel({ canTest }: { canTest: boolean }) {
               the API service, and import the workflows from n8n/workflows in the repository.
             </p>
           )}
+          <p className="text-sm text-slate-400">
+            Business ID for n8n:{" "}
+            <code className="rounded bg-slate-950 px-1.5 py-0.5 text-slate-200">
+              {status.data.businessId}
+            </code>
+          </p>
           <p className="text-sm text-slate-400">
             Sending address:{" "}
             <span className="text-slate-200">

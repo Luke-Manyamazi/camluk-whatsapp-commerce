@@ -31,7 +31,7 @@ export async function getCustomers(businessId: string, page = 1, limit = 5, sear
     return {
       id: customer.id,
       name: customer.name ?? "Unnamed customer",
-      phone: customer.phone,
+      phone: customer.phone ?? "",
       email: customer.email ?? "",
       tags: Array.isArray(customer.tags) ? customer.tags : [],
       notes: customer.notes ?? "",
@@ -67,7 +67,7 @@ export async function getCustomerById(id: string, businessId: string) {
   return {
     id: data.id,
     name: data.name ?? "Unnamed customer",
-    phone: data.phone,
+    phone: data.phone ?? "",
     email: data.email ?? "",
     tags: Array.isArray(data.tags) ? data.tags : [],
     notes: data.notes ?? "",
@@ -94,7 +94,10 @@ export async function updateCustomer(
   if (input.notes !== undefined) updates.notes = input.notes.trim().slice(0, 5000);
   if (Object.keys(updates).length === 0) throw new Error("No customer fields supplied.");
   if (updates.name === "") throw new Error("Customer name is required.");
-  if (updates.phone === "") throw new Error("Customer phone is required.");
+  // Email-only customers (from outreach replies) are allowed; the database requires at
+  // least one of phone and email, and empty strings are stored as "none".
+  if (updates.phone === "") updates.phone = null;
+  if (updates.email === "") updates.email = null;
 
   const { data, error } = await supabase
     .from("customers")
@@ -103,12 +106,15 @@ export async function updateCustomer(
     .eq("business_id", businessId)
     .select(`id,name,phone,email,tags,notes,created_at,updated_at`)
     .maybeSingle();
-  if (error) throw new Error(`Failed to update customer: ${error.message}`);
+  if (error) {
+    if (error.code === "23514") throw new Error("Customer phone or email is required.");
+    throw new Error(`Failed to update customer: ${error.message}`);
+  }
   if (!data) return null;
   return {
     id: data.id,
     name: data.name ?? "Unnamed customer",
-    phone: data.phone,
+    phone: data.phone ?? "",
     email: data.email ?? "",
     tags: Array.isArray(data.tags) ? data.tags : [],
     notes: data.notes ?? "",
