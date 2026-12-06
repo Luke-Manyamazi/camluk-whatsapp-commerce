@@ -325,6 +325,7 @@ function Notifications() {
 }
 
 function UserMenu() {
+  const variant = useContext(VariantContext);
   const email = useUserEmail();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -361,13 +362,32 @@ function UserMenu() {
               <p className="truncate text-sm font-medium text-fg">{email ?? "…"}</p>
             </div>
             <div className="my-1 h-px bg-line" />
-            <Link
-              href="/settings"
-              onClick={() => setOpen(false)}
-              className="block rounded-xl px-3 py-2 text-sm text-fg hover:bg-surface-2"
-            >
-              Business settings
-            </Link>
+            {variant === "platform" ? (
+              <>
+                <Link
+                  href="/admin/profile"
+                  onClick={() => setOpen(false)}
+                  className="block rounded-xl px-3 py-2 text-sm text-fg hover:bg-surface-2"
+                >
+                  My profile
+                </Link>
+                <Link
+                  href="/admin/staff"
+                  onClick={() => setOpen(false)}
+                  className="block rounded-xl px-3 py-2 text-sm text-fg hover:bg-surface-2"
+                >
+                  Camluk staff
+                </Link>
+              </>
+            ) : (
+              <Link
+                href="/settings"
+                onClick={() => setOpen(false)}
+                className="block rounded-xl px-3 py-2 text-sm text-fg hover:bg-surface-2"
+              >
+                Business settings
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => void logout()}
