@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Sidebar from "@/components/Sidebar";
 import IntegrationsPanel from "@/components/engine/IntegrationsPanel";
+import OutreachSettingsPanel from "@/components/engine/OutreachSettingsPanel";
 import { apiFetch } from "@/lib/api";
 import { useActiveRole } from "@/lib/engine";
 import { errorMessage } from "@/lib/query";
@@ -181,6 +182,7 @@ export default function EngineSettingsPage() {
           </header>
           <div className="space-y-8 p-6 md:p-10">
             <IntegrationsPanel canTest={role === "owner" || role === "admin"} />
+            <OutreachSettingsPanel role={role} />
             {profile.isPending ? (
               <p className="text-sm text-slate-400">Loading…</p>
             ) : profile.isError ? (

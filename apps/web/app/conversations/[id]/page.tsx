@@ -113,7 +113,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
       (c) =>
         !q ||
         c.customerName.toLowerCase().includes(q) ||
-        c.phone.toLowerCase().includes(q) ||
+        (c.phone ?? "").toLowerCase().includes(q) ||
         c.channel?.name.toLowerCase().includes(q),
     );
   }, [conversations, search]);

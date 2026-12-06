@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { getEnginePool } from "./engine/db.js";
 import { createModelProvider } from "./engine/models/index.js";
+import { registerOutreachHooks } from "./engine/outreach/hooks.js";
 import { enginePeriodicJobs } from "./engine/periodic.js";
 import { EngineWorker } from "./engine/queue/worker.js";
 import { createDefaultToolRegistry } from "./engine/tools/builtin.js";
@@ -9,6 +10,7 @@ import { createDefaultToolRegistry } from "./engine/tools/builtin.js";
  * Standalone engine worker (Render background worker): `npm run start:worker`.
  * Needs DATABASE_URL, plus ANTHROPIC_API_KEY when ENGINE_MODEL_PROVIDER=anthropic.
  */
+registerOutreachHooks();
 const pool = getEnginePool();
 const worker = new EngineWorker({
   db: pool,

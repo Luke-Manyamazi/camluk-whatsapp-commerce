@@ -25,6 +25,16 @@ const styles: Record<string, string> = {
   timed_out: "bg-red-500/10 text-red-300",
   connected: "bg-emerald-500/10 text-emerald-300",
   not_configured: "bg-amber-500/10 text-amber-300",
+  off: "bg-slate-500/10 text-slate-400",
+  test_mode: "bg-amber-500/10 text-amber-300",
+  live: "bg-emerald-500/10 text-emerald-300",
+  scheduled: "bg-slate-500/10 text-slate-300",
+  sending: "bg-blue-500/10 text-blue-300",
+  sent: "bg-emerald-500/10 text-emerald-300",
+  unconfirmed: "bg-amber-500/10 text-amber-300",
+  bounced: "bg-red-500/10 text-red-300",
+  complained: "bg-red-500/10 text-red-300",
+  active: "bg-blue-500/10 text-blue-300",
 };
 
 export default function StatusBadge({ status }: { status: string }) {

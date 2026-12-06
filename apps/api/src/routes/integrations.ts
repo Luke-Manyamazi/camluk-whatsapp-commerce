@@ -5,6 +5,8 @@ import type { AuthenticatedRequest } from "../middleware/auth.js";
 import { recordAudit } from "../engine/governance/audit.js";
 import type { N8nConfig } from "../engine/integrations/n8n/client.js";
 import { applyCallback, startWorkflow } from "../engine/integrations/n8n/executions.js";
+import { inboundBatchSchema, ingestInboundEvents } from "../engine/outreach/inbound.js";
+import type { ReplyClassifier } from "../engine/outreach/classify.js";
 import {
   SIGNATURE_HEADER,
   TIMESTAMP_HEADER,
@@ -30,23 +32,36 @@ export const callbackBody = z
 export function createN8nCallbackRouter(options: {
   getDb: () => pg.Pool;
   getConfig: () => N8nConfig | null;
+  classifier?: () => ReplyClassifier | null;
 }): Router {
   const router = Router();
-  router.post("/callback", async (req: Request & { rawBody?: Buffer }, res: Response) => {
+
+  /** Verifies the callback-secret signature; answers 503/401 itself when it fails. */
+  function verified(req: Request & { rawBody?: Buffer }, res: Response): boolean {
     let config: N8nConfig | null;
     try {
       config = options.getConfig();
     } catch {
       config = null;
     }
-    if (!config) return res.status(503).json({ message: "n8n is not configured." });
-
+    if (!config) {
+      res.status(503).json({ message: "n8n is not configured." });
+      return false;
+    }
     const check = verifySignature(
       config.callbackSecret,
       { timestamp: req.header(TIMESTAMP_HEADER), signature: req.header(SIGNATURE_HEADER) },
       req.rawBody ?? Buffer.from(""),
     );
-    if (!check.ok) return res.status(401).json({ message: "Invalid signature." });
+    if (!check.ok) {
+      res.status(401).json({ message: "Invalid signature." });
+      return false;
+    }
+    return true;
+  }
+
+  router.post("/callback", async (req: Request & { rawBody?: Buffer }, res: Response) => {
+    if (!verified(req, res)) return;
 
     const parsed = callbackBody.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Invalid callback body." });
@@ -60,6 +75,31 @@ export function createN8nCallbackRouter(options: {
     } catch (error) {
       console.error("n8n callback failed:", error instanceof Error ? error.message : error);
       return res.status(500).json({ message: "Callback could not be recorded." });
+    }
+  });
+
+  // Replies, bounces and complaints forwarded by n8n. The signed businessId scopes all
+  // matching; events for messages of another business can never match.
+  router.post("/events", async (req: Request & { rawBody?: Buffer }, res: Response) => {
+    if (!verified(req, res)) return;
+    const parsed = inboundBatchSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Invalid events body." });
+    try {
+      const db = options.getDb();
+      const business = await db.query("select 1 from public.businesses where id = $1", [
+        parsed.data.businessId,
+      ]);
+      if (!business.rowCount) return res.status(404).json({ message: "Unknown business." });
+      const result = await ingestInboundEvents(
+        db,
+        parsed.data.businessId,
+        parsed.data.events,
+        options.classifier?.() ?? null,
+      );
+      return res.json(result);
+    } catch (error) {
+      console.error("n8n events failed:", error instanceof Error ? error.message : error);
+      return res.status(500).json({ message: "Events could not be recorded." });
     }
   });
   return router;
@@ -109,6 +149,7 @@ export function createIntegrationsRouter(options: {
         ),
       ]);
       return res.json({
+        businessId: req.auth!.businessId,
         configured: configured(),
         outreachFrom: options.outreachFrom?.() ?? null,
         workflows: definitions.rows,

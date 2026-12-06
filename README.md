@@ -130,6 +130,9 @@ Server-side configuration (API and worker only, never the browser):
 | `N8N_SIGNING_SECRET` / `N8N_CALLBACK_SECRET` | Two **different** secrets (≥32 chars): one signs triggers to n8n, the other verifies callbacks from it |
 | `PUBLIC_API_URL` | Public API address for n8n callbacks. Defaults to Render's `RENDER_EXTERNAL_URL` |
 | `OUTREACH_FROM` | Sender for outreach and test emails, e.g. `Camluk Technologies <hello@outreach.camluk.co.za>` |
+| `OUTREACH_ENABLED` | `true` lets approved campaigns send. Default off. Each business must also switch outreach on (test mode first). See [n8n/README.md](n8n/README.md#going-live-with-outreach) |
+| `OUTREACH_REPLY_TO` | Mailbox that receives replies (read by the n8n inbound workflow) |
+| `REPLY_CLASSIFIER_MODEL` | Model for classifying replies when `ANTHROPIC_API_KEY` is set (default `claude-haiku-5-5`) |
 
 Website research uses `CamlukResearchBot/1.0`, follows robots.txt, waits at least 5 seconds between requests to a site, fetches only public pages on ports 80/443 (never internal addresses), and stores a short excerpt plus a content hash as evidence. Owners and admins can block domains under the engine API (`/api/engine/blocked-domains`).
 

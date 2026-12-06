@@ -1,0 +1,253 @@
+{
+  "name": "Camluk \u00b7 Inbound replies and bounces",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "camluk-resend-events",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "a283648f-08f5-40b6-bb67-11d7d33b3dd0",
+      "name": "Resend webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "02ba0358-6f38-48ce-b19c-256e72937e32"
+    },
+    {
+      "parameters": {
+        "mailbox": "INBOX",
+        "postProcessAction": "read",
+        "format": "simple",
+        "options": {}
+      },
+      "id": "7f5642ce-dc09-43f1-a4e5-ff066def35bf",
+      "name": "Reply mailbox (IMAP)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "notes": "Credential: IMAP for the mailbox set as OUTREACH_REPLY_TO (for Google Workspace, an app password)."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Maps a message from the reply mailbox to a Camluk reply event. Field names differ\n// between n8n mail nodes and versions, so each value has fallbacks.\nconst mail = $input.first().json;\nconst address = (value) => {\n  if (!value) return undefined;\n  if (typeof value === 'string') return value;\n  if (Array.isArray(value.value)) return value.value[0]?.address;\n  if (value.address) return value.address;\n  return String(value.text || '');\n};\nconst headers = mail.headers || mail.metadata || {};\nconst messageId = mail.messageId || headers['message-id'] || headers['Message-ID'];\nconst text = mail.text || mail.textPlain || mail.textAsHtml || '';\nconst subject = mail.subject || '';\nconst from = address(mail.from);\nconst date = mail.date ? new Date(mail.date).toISOString() : new Date().toISOString();\nconst id = messageId\n  ? `mail:${messageId}`\n  : `mail:${require('crypto').createHash('sha256').update(`${from}|${subject}|${date}`).digest('hex')}`;\nreturn [{ json: { event: {\n  id: id.slice(0, 300),\n  type: 'reply',\n  from,\n  to: address(mail.to),\n  subject: subject.slice(0, 1000),\n  text: String(text).slice(0, 20000),\n  receivedAt: date,\n} } }];\n"
+      },
+      "id": "af766ebf-b1eb-4971-a45c-43c06bdf281e",
+      "name": "Map reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Camluk settings: paste the values below. Anyone who can edit this workflow can read\n// them, so keep n8n access to owners. Items pass through with their raw body intact.\nconst settings = {\n  businessId: 'PASTE YOUR CAMLUK BUSINESS ID',\n  camlukApiUrl: 'https://camluk-whatsapp-commerce-api.onrender.com',\n  callbackSecret: 'PASTE N8N_CALLBACK_SECRET HERE',\n  resendWebhookSecret: 'PASTE RESEND WEBHOOK SIGNING SECRET (whsec_...)',\n};\nreturn $input.all().map((item) => ({ json: { ...item.json, settings }, binary: item.binary }));\n"
+      },
+      "id": "settings-node",
+      "name": "Camluk settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "b4432dee-2c01-4471-90ac-e95a07d8aee5",
+              "leftValue": "={{ $json.event !== undefined }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "caf005c9-2f1f-4a8d-bf45-3eb14d2c5b31",
+      "name": "Already mapped?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        550,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verifies Resend's webhook signature (Svix) on the raw body, then maps the event.\n// Without this check anyone could post fake bounces and have them signed onward.\nconst crypto = require('crypto');\nconst settings = $input.first().json.settings;\nif (!settings.resendWebhookSecret || !settings.resendWebhookSecret.startsWith('whsec_')) {\n  throw new Error('Set resendWebhookSecret (whsec_\u2026) in the \"Camluk settings\" node.');\n}\nconst headers = $input.first().json.headers || {};\nconst id = headers['svix-id'];\nconst timestamp = headers['svix-timestamp'];\nconst signatures = String(headers['svix-signature'] || '').split(' ');\nif (!id || !timestamp || !signatures.length) throw new Error('Unsigned provider event');\nif (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) throw new Error('Stale provider event');\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst key = Buffer.from(settings.resendWebhookSecret.slice('whsec_'.length), 'base64');\nconst expected = crypto.createHmac('sha256', key).update(`${id}.${timestamp}.${raw}`).digest('base64');\nconst valid = signatures.some((entry) => {\n  const value = entry.split(',')[1] || '';\n  return value.length === expected.length && crypto.timingSafeEqual(Buffer.from(value), Buffer.from(expected));\n});\nif (!valid) throw new Error('Bad provider signature');\n\nconst event = JSON.parse(raw);\nconst types = { 'email.bounced': 'bounce', 'email.complained': 'complaint', 'email.delivered': 'delivered' };\nconst type = types[event.type];\nif (!type) return [];\nreturn [{ json: { event: {\n  id: `resend:${id}`,\n  type,\n  providerMessageId: event.data?.email_id,\n  to: Array.isArray(event.data?.to) ? event.data.to[0] : event.data?.to,\n  receivedAt: event.created_at,\n} } }];\n"
+      },
+      "id": "30c75617-5def-4bac-a0d2-a6a9f95e36e0",
+      "name": "Verify Resend signature and map",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Signs the batch with the callback secret for POST /api/integrations/n8n/events.\nconst crypto = require('crypto');\nconst settings = $('Camluk settings').first().json.settings;\nif (!settings.callbackSecret || settings.callbackSecret.startsWith('PASTE')) {\n  throw new Error('Set callbackSecret in the \"Camluk settings\" node.');\n}\nconst events = $input.all().map((item) => item.json.event).filter(Boolean);\nif (events.length === 0) return [];\nconst body = JSON.stringify({ businessId: settings.businessId, events });\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = crypto.createHmac('sha256', settings.callbackSecret).update(`${timestamp}.${body}`).digest('hex');\nreturn [{ json: {\n  url: `${String(settings.camlukApiUrl).replace(/\\/+$/, '')}/api/integrations/n8n/events`,\n  body, timestamp, signature,\n} }];\n"
+      },
+      "id": "18ff4bc5-5f4b-4374-936f-a79bcab3a9fd",
+      "name": "Sign events for Camluk",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-camluk-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-camluk-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "retry": {
+            "maxTries": 3,
+            "waitBetweenTries": 2000
+          }
+        }
+      },
+      "id": "2502bd51-1a53-46c4-bb6c-53ada992e061",
+      "name": "Send events to Camluk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Resend webhook": {
+      "main": [
+        [
+          {
+            "node": "Camluk settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply mailbox (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Map reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map reply": {
+      "main": [
+        [
+          {
+            "node": "Camluk settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Camluk settings": {
+      "main": [
+        [
+          {
+            "node": "Already mapped?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already mapped?": {
+      "main": [
+        [
+          {
+            "node": "Sign events for Camluk",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verify Resend signature and map",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Resend signature and map": {
+      "main": [
+        [
+          {
+            "node": "Sign events for Camluk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign events for Camluk": {
+      "main": [
+        [
+          {
+            "node": "Send events to Camluk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

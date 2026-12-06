@@ -339,3 +339,21 @@ test("test endpoints: owners only, and the test email goes to the caller alone",
   assert.equal(body.workflows.length, 2);
   assert.ok(body.executions.some((e) => e.id === execution.id));
 });
+
+test("a failing housekeeping job logs once, not on every tick", async () => {
+  const { EngineWorker } = await import("../../src/engine/queue/worker.js");
+  const { DemoModelProvider } = await import("../../src/engine/models/fake.js");
+  const { testToolRegistry } = await import("./harness.js");
+  const logs: string[] = [];
+  const worker = new EngineWorker({
+    db: pool,
+    provider: new DemoModelProvider(),
+    registry: testToolRegistry(pool),
+    periodic: [{ name: "broken", run: async () => Promise.reject(new Error("table missing")) }],
+    log: (message, details) => logs.push(`${message}:${String(details?.error ?? "")}`),
+  });
+  await worker.tick();
+  await worker.tick();
+  await worker.tick();
+  assert.deepEqual(logs, ["periodic job failed:table missing"]);
+});
