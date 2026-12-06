@@ -15,6 +15,9 @@ import businessesRouter from "./routes/businesses.js";
 import { createEngineRouter } from "./routes/engine.js";
 import { getEnginePool } from "./engine/db.js";
 import { createModelProvider } from "./engine/models/index.js";
+import { enginePeriodicJobs } from "./engine/periodic.js";
+import { n8nConfigFromEnv } from "./engine/integrations/n8n/client.js";
+import { createIntegrationsRouter, createN8nCallbackRouter } from "./routes/integrations.js";
 import { EngineWorker } from "./engine/queue/worker.js";
 import { createDefaultToolRegistry } from "./engine/tools/builtin.js";
 import { requireAuth } from "./middleware/auth.js";
@@ -59,6 +62,7 @@ app.get("/api/auth/test", requireAuth, (req, res) =>
   res.json({ authenticated: true, auth: req.auth }),
 );
 app.use("/api/whatsapp/webhook", webhookRateLimit);
+app.use("/api/integrations/n8n", webhookRateLimit);
 app.use("/api", apiRateLimit);
 app.use("/api/platform", platformRouter);
 app.use("/api/platform/onboarding", platformOnboardingRouter);
@@ -71,6 +75,19 @@ app.use("/api/customers", customersRouter);
 app.use("/api/whatsapp", whatsappRouter);
 app.use("/api/automation", automationRouter);
 app.use("/api/settings", settingsRouter);
+app.use(
+  "/api/integrations/n8n",
+  createN8nCallbackRouter({ getDb: getEnginePool, getConfig: () => n8nConfigFromEnv() }),
+);
+app.use(
+  "/api/engine/integrations",
+  createIntegrationsRouter({
+    getDb: getEnginePool,
+    authenticate: requireAuth,
+    getConfig: () => n8nConfigFromEnv(),
+    outreachFrom: () => process.env.OUTREACH_FROM?.trim() || null,
+  }),
+);
 app.use("/api/engine", createEngineRouter({ getDb: getEnginePool, authenticate: requireAuth }));
 
 // Staging/development: run the engine worker inside the API process
@@ -82,6 +99,7 @@ if (process.env.ENGINE_INLINE_WORKER === "true" && process.env.DATABASE_URL) {
       db: getEnginePool(),
       provider: createModelProvider(),
       registry: createDefaultToolRegistry(getEnginePool()),
+      periodic: enginePeriodicJobs(getEnginePool()),
     }).start(Number(process.env.ENGINE_POLL_MS ?? 3000));
   } catch (error) {
     console.error(

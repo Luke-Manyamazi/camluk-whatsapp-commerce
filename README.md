@@ -126,6 +126,10 @@ Server-side configuration (API and worker only, never the browser):
 | `DISCOVERY_PROVIDER` | Optional: `google_places` or `claude_web_search`. Default: Places if its key is set, else Claude web search if `ANTHROPIC_API_KEY` is set |
 | `DISCOVERY_MODEL` / `DISCOVERY_MAX_SEARCHES` | Claude web search model (default `claude-haiku-5-5`) and searches per discovery call (default 3, max 5; billed per search) |
 | `ENGINE_MAX_PROSPECTS_PER_OBJECTIVE` | Cap on prospects researched per objective (default 10) |
+| `N8N_WEBHOOK_BASE_URL` | n8n address for signed triggers, e.g. `https://camluk.app.n8n.cloud`. Setup: [n8n/README.md](n8n/README.md) |
+| `N8N_SIGNING_SECRET` / `N8N_CALLBACK_SECRET` | Two **different** secrets (≥32 chars): one signs triggers to n8n, the other verifies callbacks from it |
+| `PUBLIC_API_URL` | Public API address for n8n callbacks. Defaults to Render's `RENDER_EXTERNAL_URL` |
+| `OUTREACH_FROM` | Sender for outreach and test emails, e.g. `Camluk Technologies <hello@outreach.camluk.co.za>` |
 
 Website research uses `CamlukResearchBot/1.0`, follows robots.txt, waits at least 5 seconds between requests to a site, fetches only public pages on ports 80/443 (never internal addresses), and stores a short excerpt plus a content hash as evidence. Owners and admins can block domains under the engine API (`/api/engine/blocked-domains`).
 

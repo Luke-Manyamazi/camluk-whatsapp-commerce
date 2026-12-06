@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { getEnginePool } from "./engine/db.js";
 import { createModelProvider } from "./engine/models/index.js";
+import { enginePeriodicJobs } from "./engine/periodic.js";
 import { EngineWorker } from "./engine/queue/worker.js";
 import { createDefaultToolRegistry } from "./engine/tools/builtin.js";
 
@@ -15,6 +16,7 @@ const worker = new EngineWorker({
   registry: createDefaultToolRegistry(pool),
   leaseSeconds: Number(process.env.ENGINE_LEASE_SECONDS ?? 120),
   batchSize: Number(process.env.ENGINE_BATCH_SIZE ?? 4),
+  periodic: enginePeriodicJobs(pool),
 });
 
 worker.start(Number(process.env.ENGINE_POLL_MS ?? 2000));

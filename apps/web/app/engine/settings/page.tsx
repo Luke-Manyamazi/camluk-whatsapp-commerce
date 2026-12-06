@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Sidebar from "@/components/Sidebar";
+import IntegrationsPanel from "@/components/engine/IntegrationsPanel";
 import { apiFetch } from "@/lib/api";
 import { useActiveRole } from "@/lib/engine";
 import { errorMessage } from "@/lib/query";
@@ -174,11 +175,12 @@ export default function EngineSettingsPage() {
           <header className="border-b border-slate-800 px-6 py-5 md:px-10">
             <h1 className="text-2xl font-semibold">Engine settings</h1>
             <p className="mt-1 text-sm text-slate-400">
-              Who the engine looks for and how it scores them.
+              Who the engine looks for, how it scores them, and how it sends.
               {profile.data?.isDefault && " Showing Camluk's default profile from the website."}
             </p>
           </header>
-          <div className="p-6 md:p-10">
+          <div className="space-y-8 p-6 md:p-10">
+            <IntegrationsPanel canTest={role === "owner" || role === "admin"} />
             {profile.isPending ? (
               <p className="text-sm text-slate-400">Loading…</p>
             ) : profile.isError ? (

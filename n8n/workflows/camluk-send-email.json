@@ -1,0 +1,208 @@
+{
+  "name": "Camluk \u00b7 Send email",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "camluk-send-email",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "b53fc5c8-1f04-4040-b532-6485f9b0da6a",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7a881d13-ca63-4cc9-b74d-48f09a728c02"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "85d5ec3a-6ffe-4b50-a59a-a1a367f83c1f",
+              "name": "signingSecret",
+              "value": "PASTE N8N_SIGNING_SECRET HERE",
+              "type": "string"
+            },
+            {
+              "id": "85a18f6f-ee8f-487e-a780-b2c73e1fb90a",
+              "name": "callbackSecret",
+              "value": "PASTE N8N_CALLBACK_SECRET HERE",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a37002c3-07ac-4634-96a1-686fa1a00984",
+      "name": "Camluk settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "notes": "The two secrets set on the Camluk API service (Render). Restrict who can edit this workflow."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verifies the Camluk HMAC signature (doc 05 \u00a75.6). Unsigned, stale or forged\n// requests stop here, so nothing below runs for them.\nconst crypto = require('crypto');\nconst settings = $('Camluk settings').first().json;\nconst request = $('Webhook').first().json;\nconst headers = request.headers || {};\nconst timestamp = headers['x-camluk-timestamp'];\nconst signature = headers['x-camluk-signature'];\nif (!settings.signingSecret || settings.signingSecret.startsWith('PASTE')) {\n  throw new Error('Set signingSecret in the \"Camluk settings\" node.');\n}\nif (!timestamp || !signature) throw new Error('Unsigned request');\nif (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) throw new Error('Stale request');\n// The API sends JSON.stringify output; re-serialising the parsed body reproduces it exactly.\nconst raw = JSON.stringify(request.body);\nconst expected = crypto.createHmac('sha256', settings.signingSecret).update(`${timestamp}.${raw}`).digest('hex');\nif (expected.length !== signature.length ||\n    !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) {\n  throw new Error('Bad signature');\n}\nreturn [{ json: request.body }];\n"
+      },
+      "id": "3f7ac51e-38c6-4d2a-bc54-014bd9af1855",
+      "name": "Verify Camluk signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.executionId }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({\n  from: $json.input.from,\n  to: [$json.input.to],\n  subject: $json.input.subject,\n  text: $json.input.text,\n  ...($json.input.html ? { html: $json.input.html } : {}),\n  ...($json.input.replyTo ? { reply_to: $json.input.replyTo } : {}),\n  ...($json.input.headers ? { headers: $json.input.headers } : {}),\n  tags: [\n    { name: 'camluk_execution', value: $json.executionId },\n    { name: 'camluk_business', value: $json.businessId },\n    { name: 'purpose', value: String($json.input.purpose || 'outreach').replace(/[^a-zA-Z0-9_-]/g, '_') }\n  ]\n}) }}",
+        "options": {}
+      },
+      "id": "49be0f93-1460-42b9-b61c-09b98c05aad4",
+      "name": "Send with Resend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "notes": "Credential: Header Auth, name Authorization, value 'Bearer re_\u2026'. The idempotency key stops a retried run from sending twice."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the signed callback. The body is signed exactly as it is sent.\nconst crypto = require('crypto');\nconst settings = $('Camluk settings').first().json;\nconst request = $('Verify Camluk signature').first().json;\nconst response = $input.first().json;\nconst accepted = !response.error && typeof response.id === 'string';\nconst result = accepted\n  ? { status: 'succeeded', output: { provider: 'resend', providerMessageId: response.id } }\n  : {\n      status: 'failed',\n      error: String(response.error?.message ?? JSON.stringify(response.error ?? response)).slice(0, 500),\n    };\nconst body = JSON.stringify({\n  executionId: request.executionId,\n  businessId: request.businessId,\n  ...result,\n  n8nExecutionId: String($execution.id),\n});\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = crypto.createHmac('sha256', settings.callbackSecret).update(`${timestamp}.${body}`).digest('hex');\nreturn [{ json: { url: request.callbackUrl, body, timestamp, signature } }];\n"
+      },
+      "id": "27441a73-48ff-4689-8232-fa438fd50092",
+      "name": "Build signed callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-camluk-timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "x-camluk-signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "retry": {
+            "maxTries": 3,
+            "waitBetweenTries": 2000
+          }
+        }
+      },
+      "id": "2e8c0d89-e79c-44da-97de-c3081774bc22",
+      "name": "Send callback to Camluk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Camluk settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Camluk settings": {
+      "main": [
+        [
+          {
+            "node": "Verify Camluk signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Camluk signature": {
+      "main": [
+        [
+          {
+            "node": "Send with Resend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send with Resend": {
+      "main": [
+        [
+          {
+            "node": "Build signed callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build signed callback": {
+      "main": [
+        [
+          {
+            "node": "Send callback to Camluk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
