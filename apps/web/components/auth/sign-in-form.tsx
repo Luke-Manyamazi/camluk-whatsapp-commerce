@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { exitDemo } from "@/lib/demo";
+import { clearPortalAccessCache } from "@/lib/portal-access";
 import { cn } from "@/lib/cn";
 
 const API_URL = (
@@ -43,6 +44,13 @@ export default function SignInForm({ portal }: { portal: Portal }) {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<{ text: string; staffLink?: boolean } | null>(null);
+  const reason = params.get("reason");
+  const notice =
+    reason === "no-business"
+      ? "Your account isn't linked to a business workspace yet. Ask the EzGro team to add you, then sign in again."
+      : reason === "no-staff-access"
+        ? "That account doesn't have Camluk staff access. Sign in with your staff account."
+        : null;
 
   async function fail(text: string, staffLink = false) {
     await supabase.auth.signOut();
@@ -56,6 +64,7 @@ export default function SignInForm({ portal }: { portal: Portal }) {
     setError(null);
     exitDemo(); // a real sign-in always leaves the sample-data demo
 
+    clearPortalAccessCache();
     const { data, error: signInError } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -92,6 +101,14 @@ export default function SignInForm({ portal }: { portal: Portal }) {
 
   return (
     <>
+      {notice && !error && (
+        <div
+          role="status"
+          className="mb-5 rounded-lg border border-info/30 bg-info/10 px-4 py-3 text-sm text-fg"
+        >
+          {notice}
+        </div>
+      )}
       <form onSubmit={submit} className="space-y-5">
         <div>
           <label htmlFor="email" className="mb-2 block text-sm font-medium text-fg-soft">
