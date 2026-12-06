@@ -338,7 +338,7 @@ function UserMenu() {
     }
     await supabase.auth.signOut();
     clearActiveBusinessId();
-    router.replace("/login");
+    router.replace(window.location.pathname.startsWith("/admin") ? "/admin/login" : "/login");
   }
   return (
     <div ref={ref} className="relative">

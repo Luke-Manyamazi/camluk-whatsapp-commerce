@@ -5,7 +5,18 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabase";
 import { isDemoMode } from "@/lib/demo";
 
-const PUBLIC_PATHS = new Set(["/", "/demo", "/login", "/forgot-password", "/reset-password"]);
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/demo",
+  "/login",
+  "/admin/login",
+  "/forgot-password",
+  "/reset-password",
+]);
+
+/** Signed-out visitors go to the sign-in screen of the portal they were trying to reach. */
+const signInFor = (pathname: string) =>
+  `${pathname === "/admin" || pathname.startsWith("/admin/") ? "/admin/login" : "/login"}?next=${encodeURIComponent(pathname)}`;
 
 const subscribeNoop = () => () => {};
 
@@ -30,7 +41,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       if (!active) return;
 
       if (!data.session) {
-        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        router.replace(signInFor(pathname));
         return;
       }
 
@@ -41,7 +52,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) {
-        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        router.replace(signInFor(pathname));
       } else {
         setChecking(false);
       }
