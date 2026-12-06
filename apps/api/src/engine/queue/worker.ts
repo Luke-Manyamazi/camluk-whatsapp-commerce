@@ -28,6 +28,8 @@ export interface WorkerOptions {
   workerId?: string;
   leaseSeconds?: number;
   batchSize?: number;
+  /** Housekeeping run on every tick before tasks are claimed (e.g. n8n dispatch). */
+  periodic?: Array<{ name: string; run: () => Promise<unknown> }>;
   log?: (message: string, details?: Record<string, unknown>) => void;
 }
 
@@ -59,6 +61,13 @@ export class EngineWorker {
   /** One poll: recover expired leases, claim a batch, run it. Returns tasks processed. */
   async tick(): Promise<number> {
     const { db } = this.options;
+    for (const job of this.options.periodic ?? []) {
+      try {
+        await job.run();
+      } catch (error) {
+        this.log("periodic job failed", { job: job.name, error: (error as Error).message });
+      }
+    }
     await db.query("select public.recover_expired_agent_tasks()");
     const { rows } = await db.query<ClaimedTask>(
       "select * from public.claim_agent_tasks($1, $2, $3)",

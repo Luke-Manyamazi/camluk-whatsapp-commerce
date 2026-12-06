@@ -21,6 +21,10 @@ const styles: Record<string, string> = {
   proposed: "bg-amber-500/10 text-amber-300",
   expired: "bg-slate-500/10 text-slate-400",
   superseded: "bg-slate-500/10 text-slate-400",
+  triggered: "bg-blue-500/10 text-blue-300",
+  timed_out: "bg-red-500/10 text-red-300",
+  connected: "bg-emerald-500/10 text-emerald-300",
+  not_configured: "bg-amber-500/10 text-amber-300",
 };
 
 export default function StatusBadge({ status }: { status: string }) {
