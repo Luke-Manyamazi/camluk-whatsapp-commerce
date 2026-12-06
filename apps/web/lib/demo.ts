@@ -1374,6 +1374,10 @@ function platformFetch(p: string, method: string, body: Record<string, unknown>)
           },
         ],
       };
+    if (method === "DELETE" && !seg[3]) {
+      platform.businesses = platform.businesses.filter((x) => x.id !== b.id);
+      return { deleted: true, summary: { name: b.name, slug: b.slug } };
+    }
     if (method === "PATCH") {
       if (typeof body.status === "string") b.status = body.status;
       if (typeof body.name === "string") b.name = body.name;

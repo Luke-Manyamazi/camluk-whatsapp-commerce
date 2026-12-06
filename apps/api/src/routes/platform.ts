@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { supabase } from "../lib/supabase.js";
+import { getEnginePool } from "../engine/db.js";
 import { PROFILE_COLUMNS, parseBusinessProfile } from "../lib/business-profile.js";
 import { requirePlatformAdmin, type PlatformAdminRequest } from "../middleware/platform-admin.js";
 import {
@@ -264,6 +265,61 @@ router.post("/businesses", async (req, res) => {
   } catch (error) {
     console.error("Platform business creation failed:", error);
     res.status(500).json({ message: "Unable to create business." });
+  }
+});
+
+/**
+ * Permanently deletes an archived business and everything in it (super admins only). The
+ * caller must type the business slug to confirm. The deletion itself is recorded as a
+ * platform-level audit event.
+ */
+router.delete("/businesses/:id", async (req: PlatformAdminRequest, res) => {
+  try {
+    if (req.platformRole !== "super_admin")
+      return res
+        .status(403)
+        .json({ message: "Only super admins can permanently delete a business." });
+    const { data: business, error } = await supabase
+      .from("businesses")
+      .select("id, slug, status")
+      .eq("id", String(req.params.id))
+      .maybeSingle();
+    if (error) throw error;
+    if (!business) return res.status(404).json({ message: "Business not found." });
+    if (business.status !== "archived")
+      return res
+        .status(409)
+        .json({ message: "Archive the business before deleting it permanently." });
+    if (req.body?.confirmSlug !== business.slug)
+      return res
+        .status(400)
+        .json({ message: `Type the business slug "${business.slug}" to confirm.` });
+    let pool;
+    try {
+      pool = getEnginePool();
+    } catch {
+      return res
+        .status(503)
+        .json({ message: "Permanent deletion needs the API database connection (DATABASE_URL)." });
+    }
+    const result = await pool.query<{ summary: Record<string, unknown> }>(
+      "select public.purge_business($1, $2) as summary",
+      [business.id, req.platformUserId ?? null],
+    );
+    res.json({ deleted: true, summary: result.rows[0]?.summary ?? null });
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "42883")
+      return res.status(503).json({
+        message:
+          "Permanent deletion is not available until the latest database migration is applied.",
+      });
+    if (code === "55000")
+      return res
+        .status(409)
+        .json({ message: "Archive the business before deleting it permanently." });
+    console.error("Platform business purge failed:", error);
+    res.status(500).json({ message: "Unable to delete the business." });
   }
 });
 

@@ -15,7 +15,6 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowLeftRight,
   Bell,
   Building2,
   Check,
@@ -536,14 +535,8 @@ function PlatformCard() {
         <ShieldCheck className="size-4 text-brand-ink" /> Platform control
       </p>
       <p className="relative mt-1 text-xs text-fg-muted">
-        Every business is an isolated tenant. Changes here are audited.
+        Every business is an isolated tenant with its own login. Changes here are audited.
       </p>
-      <Link
-        href="/dashboard"
-        className="relative mt-3 flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface text-xs font-semibold text-fg transition hover:bg-surface-2"
-      >
-        <ArrowLeftRight className="size-3.5" /> Open business app
-      </Link>
     </div>
   );
 }
@@ -565,12 +558,6 @@ function PlatformActions() {
           <ShieldCheck className="size-3.5" /> {role}
         </span>
       )}
-      <Link
-        href="/dashboard"
-        className="hidden h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-sm font-medium text-fg transition hover:bg-surface-2 lg:flex"
-      >
-        <ArrowLeftRight className="size-4 text-fg-subtle" /> Business app
-      </Link>
       <Link
         href="/admin/businesses/new"
         aria-label="Create business"

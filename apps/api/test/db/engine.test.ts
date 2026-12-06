@@ -316,3 +316,76 @@ describe("business profile", () => {
     );
   });
 });
+
+describe("business purge", () => {
+  test("only an archived business can be purged, and the purge is audited", async () => {
+    const { rows } = await db.query(
+      `insert into public.businesses (name, slug) values ('Purge me', 'purge-me') returning id`,
+    );
+    const id = rows[0].id as string;
+    const objective = await db.query(
+      `insert into public.objectives (business_id, text) values ($1, 'x') returning id`,
+      [id],
+    );
+    const task = await db.query(
+      `insert into public.agent_tasks (business_id, objective_id, agent_key, title, idempotency_key)
+       values ($1, $2, 'market_researcher', 't', 'purge-t') returning id`,
+      [id, objective.rows[0].id],
+    );
+    await db.query(
+      `insert into public.agent_task_events (business_id, task_id, type) values ($1, $2, 'note')`,
+      [id, task.rows[0].id],
+    );
+    await db.query(
+      `insert into public.audit_events (business_id, actor_type, action) values ($1, 'system', 'test.event')`,
+      [id],
+    );
+    await db.query(
+      `insert into public.customers (business_id, name, phone) values ($1, 'C', '263770000000')`,
+      [id],
+    );
+
+    // Plain deletes are still refused by the append-only guards.
+    assert.notEqual(
+      await errorCode(db.query(`delete from public.businesses where id = $1`, [id])),
+      null,
+    );
+    assert.equal(
+      await errorCode(db.query(`delete from public.audit_events where business_id = $1`, [id])),
+      "42501",
+    );
+    // Active businesses cannot be purged.
+    assert.equal(
+      await errorCode(db.query(`select public.purge_business($1, 'admin-1')`, [id])),
+      "55000",
+    );
+
+    await db.query(`update public.businesses set status = 'archived' where id = $1`, [id]);
+    const purged = await db.query(`select public.purge_business($1, 'admin-1') as summary`, [id]);
+    assert.equal(purged.rows[0].summary.slug, "purge-me");
+    assert.equal(purged.rows[0].summary.customers, 1);
+
+    for (const table of ["businesses", "agent_tasks", "agent_task_events", "customers"]) {
+      const column = table === "businesses" ? "id" : "business_id";
+      const left = await db.query(
+        `select count(*)::int as n from public.${table} where ${column} = $1`,
+        [id],
+      );
+      assert.equal(left.rows[0].n, 0, `${table} rows remain`);
+    }
+    const audit = await db.query(
+      `select business_id, actor_id, metadata from public.audit_events
+        where action = 'platform.business_purged' and target_id = $1`,
+      [id],
+    );
+    assert.equal(audit.rows.length, 1);
+    assert.equal(audit.rows[0].business_id, null);
+    assert.equal(audit.rows[0].actor_id, "admin-1");
+
+    // The guard is back on after the purge transaction.
+    assert.equal(
+      await errorCode(db.query(`delete from public.audit_events where target_id = $1`, [id])),
+      "42501",
+    );
+  });
+});
