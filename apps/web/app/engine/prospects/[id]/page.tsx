@@ -33,6 +33,24 @@ type Detail = {
   evidence: Evidence[];
   contacts: ProspectContact[];
   objectives: Array<{ id: string; text: string; status: ObjectiveStatus }>;
+  score: {
+    score: number;
+    components: { fit: number; need: number; reach: number; confidence: number };
+    explanation: string[] | null;
+    disqualified_reason: string | null;
+    created_at: string;
+  } | null;
+  match: { service: string; fit_score: number; rationale: string; evidence_ids: string[] } | null;
+  pitches: Array<{
+    id: string;
+    version: number;
+    subject: string;
+    body: string;
+    status: string;
+    service: string;
+    contact_email: string | null;
+    created_at: string;
+  }>;
 };
 
 export default function ProspectPage({ params }: { params: Promise<{ id: string }> }) {
@@ -97,6 +115,74 @@ export default function ProspectPage({ params }: { params: Promise<{ id: string 
                     {detail.data.prospect.profile.summary ?? "Not researched yet."}
                   </p>
                 </section>
+
+                {(detail.data.score || detail.data.match) && (
+                  <section className="grid gap-4 md:grid-cols-2">
+                    {detail.data.score && (
+                      <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+                        <div className="flex items-baseline justify-between">
+                          <h2 className="font-semibold">Qualification</h2>
+                          <span className="text-2xl font-semibold">{detail.data.score.score}</span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Fit {detail.data.score.components.fit} · Need{" "}
+                          {detail.data.score.components.need} · Reach{" "}
+                          {detail.data.score.components.reach} · Confidence{" "}
+                          {detail.data.score.components.confidence}
+                        </p>
+                        <ul className="mt-3 space-y-1 text-sm text-slate-300">
+                          {(detail.data.score.explanation ?? []).map((line) => (
+                            <li key={line}>{line.replace(/_/g, " ")}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {detail.data.match && (
+                      <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+                        <h2 className="font-semibold">Best Camluk offering</h2>
+                        <p className="mt-2 text-lg">{detail.data.match.service}</p>
+                        <p className="mt-2 text-sm text-slate-300">{detail.data.match.rationale}</p>
+                        <p className="mt-2 text-xs text-slate-500">
+                          Fit {detail.data.match.fit_score}/100 ·{" "}
+                          {detail.data.match.evidence_ids.map((id, index) => (
+                            <a
+                              key={id}
+                              href={`#evidence-${id}`}
+                              className="text-blue-300 hover:underline"
+                            >
+                              source {index + 1}{" "}
+                            </a>
+                          ))}
+                        </p>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {detail.data.pitches.length > 0 && (
+                  <section className="space-y-3">
+                    <h2 className="font-semibold">Pitch drafts</h2>
+                    {detail.data.pitches.map((pitch) => (
+                      <article
+                        key={pitch.id}
+                        className="rounded-xl border border-slate-800 bg-slate-900 p-5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                          <span>
+                            v{pitch.version} · {pitch.service}
+                            {pitch.contact_email ? ` · to ${pitch.contact_email}` : ""} ·{" "}
+                            {formatDateTime(pitch.created_at)}
+                          </span>
+                          <StatusBadge status={pitch.status} />
+                        </div>
+                        <p className="mt-3 text-sm font-medium">{pitch.subject}</p>
+                        <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-300">
+                          {pitch.body}
+                        </p>
+                      </article>
+                    ))}
+                  </section>
+                )}
 
                 {(detail.data.prospect.profile.needSignals?.length ?? 0) > 0 && (
                   <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">

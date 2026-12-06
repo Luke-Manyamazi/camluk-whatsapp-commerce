@@ -8,6 +8,7 @@ import { decideApproval } from "../engine/governance/approvals.js";
 import { recordAudit } from "../engine/governance/audit.js";
 import { applyApprovalToObjective, createObjective } from "../engine/orchestrator.js";
 import { normalizeDomain } from "../engine/research/normalize.js";
+import { growthProfileSchema, loadGrowthProfile } from "../engine/growth/profile.js";
 
 export interface EngineRouterOptions {
   /** Returns the engine pool; throws if the engine is not configured. */
@@ -311,7 +312,7 @@ export function createEngineRouter(options: EngineRouterOptions): Router {
         [businessId, id],
       );
       if (!prospect.rows[0]) return res.status(404).json({ message: "Prospect not found." });
-      const [evidence, contacts, objectives] = await Promise.all([
+      const [evidence, contacts, objectives, scores, matches, pitches] = await Promise.all([
         db().query(
           `select id, source_url, fetched_at, http_status, robots_allowed, excerpt, extracted_fields
              from public.prospect_evidence where business_id = $1 and prospect_company_id = $2
@@ -332,12 +333,39 @@ export function createEngineRouter(options: EngineRouterOptions): Router {
             order by o.created_at desc`,
           [businessId, id],
         ),
+        db().query(
+          `select score, components, criteria->'explanation' as explanation, disqualified_reason, created_at
+             from public.prospect_scores where business_id = $1 and prospect_company_id = $2
+            order by created_at desc limit 1`,
+          [businessId, id],
+        ),
+        db().query(
+          `select m.fit_score, m.rationale, m.evidence_ids, m.created_at, s.name as service
+             from public.prospect_offer_matches m
+             join public.services s on s.business_id = m.business_id and s.id = m.service_id
+            where m.business_id = $1 and m.prospect_company_id = $2
+            order by m.created_at desc limit 1`,
+          [businessId, id],
+        ),
+        db().query(
+          `select d.id, d.version, d.subject, d.body, d.status, d.evidence_ids, d.created_at,
+                  s.name as service, c.email as contact_email
+             from public.pitch_drafts d
+             join public.services s on s.business_id = d.business_id and s.id = d.service_id
+             left join public.prospect_contacts c on c.business_id = d.business_id and c.id = d.contact_id
+            where d.business_id = $1 and d.prospect_company_id = $2
+            order by d.created_at desc limit 10`,
+          [businessId, id],
+        ),
       ]);
       res.json({
         prospect: prospect.rows[0],
         evidence: evidence.rows,
         contacts: contacts.rows,
         objectives: objectives.rows,
+        score: scores.rows[0] ?? null,
+        match: matches.rows[0] ?? null,
+        pitches: pitches.rows,
       });
     } catch (error) {
       sendError(res, error, "Failed to load prospect.");
@@ -411,6 +439,64 @@ export function createEngineRouter(options: EngineRouterOptions): Router {
       res.status(204).end();
     } catch (error) {
       sendError(res, error, "Failed to unblock domain.");
+    }
+  });
+
+  router.get("/growth-profile", async (req: AuthenticatedRequest, res) => {
+    try {
+      const { rows } = await db().query(
+        "select 1 from public.business_growth_profiles where business_id = $1",
+        [req.auth!.businessId],
+      );
+      res.json({
+        profile: await loadGrowthProfile(db(), req.auth!.businessId),
+        isDefault: rows.length === 0,
+      });
+    } catch (error) {
+      sendError(res, error, "Failed to load the growth profile.");
+    }
+  });
+
+  router.put("/growth-profile", async (req: AuthenticatedRequest, res) => {
+    if (!isManager(req)) {
+      return res
+        .status(403)
+        .json({ message: "Only owners and admins can change the growth profile." });
+    }
+    const parsed = growthProfileSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res
+        .status(400)
+        .json({ message: parsed.error.issues.map((issue) => issue.message).join("; ") });
+    }
+    try {
+      await db().query(
+        `insert into public.business_growth_profiles (business_id, icp, weights, qualify_threshold, updated_by, updated_at)
+         values ($1, $2, $3, $4, $5, now())
+         on conflict (business_id) do update
+           set icp = excluded.icp, weights = excluded.weights,
+               qualify_threshold = excluded.qualify_threshold,
+               updated_by = excluded.updated_by, updated_at = now()`,
+        [
+          req.auth!.businessId,
+          JSON.stringify(parsed.data.icp),
+          JSON.stringify(parsed.data.weights),
+          parsed.data.qualifyThreshold,
+          req.auth!.userId,
+        ],
+      );
+      await recordAudit(db(), {
+        businessId: req.auth!.businessId,
+        actorType: "user",
+        actorId: req.auth!.userId,
+        action: "growth_profile.updated",
+        targetType: "growth_profile",
+        ip: ip(req),
+        metadata: parsed.data,
+      });
+      res.json({ profile: parsed.data, isDefault: false });
+    } catch (error) {
+      sendError(res, error, "Failed to save the growth profile.");
     }
   });
 
