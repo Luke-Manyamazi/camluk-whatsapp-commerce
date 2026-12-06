@@ -210,7 +210,7 @@ function BusinessMenu() {
         className="flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-medium text-fg transition hover:bg-surface-2 disabled:cursor-default disabled:hover:bg-surface"
       >
         <Building2 className="size-4 text-fg-subtle" />
-        <span className="max-w-[160px] truncate">{active.name}</span>
+        <span className="max-w-[120px] truncate xl:max-w-[180px]">{active.name}</span>
         {businesses.length > 1 && <ChevronDown className="size-3.5 text-fg-subtle" />}
       </button>
       <AnimatePresence>
@@ -638,9 +638,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </div>
             <Link
               href="/engine"
-              className="hidden h-9 items-center gap-1.5 rounded-xl bg-brand px-3.5 text-sm font-semibold text-brand-fg shadow-[var(--shadow-glow)] transition hover:bg-brand-hover sm:flex"
+              aria-label="New objective"
+              title="New objective"
+              className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand px-2.5 text-sm font-semibold text-brand-fg shadow-[var(--shadow-glow)] transition hover:bg-brand-hover sm:flex xl:px-3.5"
             >
-              <Plus className="size-4" /> New objective
+              <Plus className="size-4" />
+              <span className="hidden xl:inline">New objective</span>
             </Link>
             <ThemeToggle />
             <Notifications />
