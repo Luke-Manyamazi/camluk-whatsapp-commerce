@@ -37,7 +37,7 @@ const WHATSAPP =
   "https://wa.me/263718604286?text=Hi%2C%20I%27d%20like%20to%20know%20more%20about%20EzGro%20BusinessOS";
 const PHONE = "tel:+263718604286";
 const PHONE_LABEL = "+263 71 860 4286";
-const EMAIL = "mailto:info@camluk.co.za?subject=EzGro%20BusinessOS";
+const EMAIL = "mailto:info@camluk.co.zw?subject=EzGro%20BusinessOS";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const reveal = {
@@ -929,7 +929,7 @@ function Contact() {
               href={EMAIL}
               className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/20 px-6 text-[15px] font-semibold text-white transition hover:bg-white/10"
             >
-              <Mail className="size-4" /> info@camluk.co.za
+              <Mail className="size-4" /> info@camluk.co.zw
             </a>
           </div>
         </div>
