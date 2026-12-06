@@ -53,6 +53,8 @@ function useNavGroups() {
 }
 import { ThemeToggle } from "./theme";
 import { useAttentionCounts } from "./use-counts";
+import { TakeTourButton, TourProvider } from "@/components/tour/tour";
+import { ADMIN_TOUR, ADMIN_TOUR_ID, BUSINESS_TOUR, BUSINESS_TOUR_ID } from "@/lib/tour/steps";
 
 type Business = { id: string; name: string; slug: string; status: string; role: string };
 
@@ -125,6 +127,7 @@ function NavLink({
     <Link
       href={item.href}
       onClick={onNavigate}
+      data-tour={`nav:${item.href}`}
       title={collapsed ? item.label : undefined}
       className={cn(
         "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
@@ -346,6 +349,7 @@ function UserMenu() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        data-tour="account"
         aria-label="Account"
         className="bg-gradient-brand flex size-9 items-center justify-center rounded-full font-display text-sm font-bold text-brand-fg ring-2 ring-surface transition hover:opacity-90"
       >
@@ -388,6 +392,20 @@ function UserMenu() {
                 Business settings
               </Link>
             )}
+            <Link
+              href={variant === "platform" ? "/admin/help" : "/help"}
+              onClick={() => setOpen(false)}
+              className="block rounded-xl px-3 py-2 text-sm text-fg hover:bg-surface-2"
+            >
+              Help &amp; guides
+            </Link>
+            <TakeTourButton
+              onClick={() => setOpen(false)}
+              className="block w-full rounded-xl px-3 py-2 text-left text-sm text-fg hover:bg-surface-2"
+            >
+              Take the tour
+            </TakeTourButton>
+            <div className="my-1 h-px bg-line" />
             <button
               type="button"
               onClick={() => void logout()}
@@ -574,12 +592,16 @@ function PlatformActions() {
   return (
     <>
       {role && (
-        <span className="hidden items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft px-3 py-1 text-xs font-semibold capitalize text-brand-ink md:flex">
+        <span
+          data-tour="role"
+          className="hidden items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft px-3 py-1 text-xs font-semibold capitalize text-brand-ink md:flex"
+        >
           <ShieldCheck className="size-3.5" /> {role}
         </span>
       )}
       <Link
         href="/admin/businesses/new"
+        data-tour="primary-action"
         aria-label="Create business"
         title="Create business"
         className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand px-2.5 text-sm font-semibold text-brand-fg shadow-[var(--shadow-glow)] transition hover:bg-brand-hover sm:flex xl:px-3.5"
@@ -628,146 +650,157 @@ export default function AppShell({
 
   return (
     <VariantContext.Provider value={variant}>
-      <div className={cn("min-h-screen bg-bg", banner ? "pt-10" : null)}>
-        {banner}
-        {/* Desktop sidebar */}
-        <aside
-          className={cn(
-            "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-surface transition-[width] duration-300 lg:flex",
-            banner ? "top-10" : null,
-            collapsed ? "w-[76px]" : "w-[264px]",
-          )}
-        >
-          <div
+      <TourProvider
+        tourId={platform ? ADMIN_TOUR_ID : BUSINESS_TOUR_ID}
+        steps={platform ? ADMIN_TOUR : BUSINESS_TOUR}
+      >
+        <div className={cn("min-h-screen bg-bg", banner ? "pt-10" : null)}>
+          {banner}
+          {/* Desktop sidebar */}
+          <aside
             className={cn(
-              "flex h-16 items-center border-b border-line px-5",
-              collapsed && "justify-center px-0",
+              "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-surface transition-[width] duration-300 lg:flex",
+              banner ? "top-10" : null,
+              collapsed ? "w-[76px]" : "w-[264px]",
             )}
           >
-            <Link href={home}>{collapsed ? <LogoMark /> : <Logo subtitle={subtitle} />}</Link>
-          </div>
-          <SidebarContent collapsed={collapsed} />
-          {!collapsed && <SideCard />}
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            className="flex h-11 items-center gap-2 border-t border-line px-5 text-xs font-medium text-fg-subtle transition hover:text-fg"
-          >
-            {collapsed ? (
-              <ChevronsRight className="mx-auto size-4" />
-            ) : (
-              <>
-                <ChevronsLeft className="size-4" /> Collapse
-              </>
-            )}
-          </button>
-        </aside>
-
-        {/* Mobile drawer */}
-        <AnimatePresence>
-          {mobileOpen && (
-            <>
-              <motion.div
-                className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setMobileOpen(false)}
-              />
-              <motion.aside
-                className="fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col border-r border-line bg-surface lg:hidden"
-                initial={{ x: -300 }}
-                animate={{ x: 0 }}
-                exit={{ x: -300 }}
-                transition={{ type: "spring", stiffness: 400, damping: 40 }}
-              >
-                <div className="flex h-16 items-center justify-between border-b border-line px-5">
-                  <Logo subtitle={subtitle} />
-                  <button
-                    type="button"
-                    onClick={() => setMobileOpen(false)}
-                    aria-label="Close menu"
-                    className="text-fg-muted"
-                  >
-                    <X className="size-5" />
-                  </button>
-                </div>
-                <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
-                <SideCard />
-              </motion.aside>
-            </>
-          )}
-        </AnimatePresence>
-
-        <div
-          className={cn(
-            "transition-[padding] duration-300",
-            collapsed ? "lg:pl-[76px]" : "lg:pl-[264px]",
-          )}
-        >
-          <header
-            className={cn(
-              "sticky z-30 flex h-16 items-center gap-3 border-b border-line bg-bg/80 px-4 backdrop-blur-xl md:px-8",
-              banner ? "top-10" : "top-0",
-            )}
-          >
+            <div
+              className={cn(
+                "flex h-16 items-center border-b border-line px-5",
+                collapsed && "justify-center px-0",
+              )}
+            >
+              <Link href={home}>{collapsed ? <LogoMark /> : <Logo subtitle={subtitle} />}</Link>
+            </div>
+            <SidebarContent collapsed={collapsed} />
+            {!collapsed && <SideCard />}
             <button
               type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open menu"
-              className="flex size-9 items-center justify-center rounded-xl text-fg-muted hover:bg-surface-2 lg:hidden"
+              onClick={toggleCollapsed}
+              className="flex h-11 items-center gap-2 border-t border-line px-5 text-xs font-medium text-fg-subtle transition hover:text-fg"
             >
-              <Menu className="size-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCommandOpen(true)}
-              className="flex h-9 w-full max-w-sm items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm text-fg-subtle transition hover:border-line-strong"
-            >
-              <Search className="size-4" />
-              <span className="flex-1 text-left">Search…</span>
-              <kbd className="hidden rounded-md border border-line px-1.5 text-[10px] sm:inline">
-                ⌘K
-              </kbd>
-            </button>
-            <div className="ml-auto flex items-center gap-1.5">
-              {platform ? (
-                <PlatformActions />
+              {collapsed ? (
+                <ChevronsRight className="mx-auto size-4" />
               ) : (
                 <>
-                  <div className="hidden md:block">
-                    <BusinessMenu />
-                  </div>
-                  <Link
-                    href="/engine"
-                    aria-label="New objective"
-                    title="New objective"
-                    className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand px-2.5 text-sm font-semibold text-brand-fg shadow-[var(--shadow-glow)] transition hover:bg-brand-hover sm:flex xl:px-3.5"
-                  >
-                    <Plus className="size-4" />
-                    <span className="hidden xl:inline">New objective</span>
-                  </Link>
+                  <ChevronsLeft className="size-4" /> Collapse
                 </>
               )}
-              <ThemeToggle />
-              {!platform && <Notifications />}
-              <UserMenu />
-            </div>
-          </header>
-          <AnimatePresence mode="wait">
-            <motion.main
-              key={pathname}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="mx-auto w-full max-w-[1400px]"
-            >
-              {children}
-            </motion.main>
+            </button>
+          </aside>
+
+          {/* Mobile drawer */}
+          <AnimatePresence>
+            {mobileOpen && (
+              <>
+                <motion.div
+                  className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setMobileOpen(false)}
+                />
+                <motion.aside
+                  className="fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col border-r border-line bg-surface lg:hidden"
+                  initial={{ x: -300 }}
+                  animate={{ x: 0 }}
+                  exit={{ x: -300 }}
+                  transition={{ type: "spring", stiffness: 400, damping: 40 }}
+                >
+                  <div className="flex h-16 items-center justify-between border-b border-line px-5">
+                    <Logo subtitle={subtitle} />
+                    <button
+                      type="button"
+                      onClick={() => setMobileOpen(false)}
+                      aria-label="Close menu"
+                      className="text-fg-muted"
+                    >
+                      <X className="size-5" />
+                    </button>
+                  </div>
+                  <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
+                  <SideCard />
+                </motion.aside>
+              </>
+            )}
           </AnimatePresence>
+
+          <div
+            className={cn(
+              "transition-[padding] duration-300",
+              collapsed ? "lg:pl-[76px]" : "lg:pl-[264px]",
+            )}
+          >
+            <header
+              className={cn(
+                "sticky z-30 flex h-16 items-center gap-3 border-b border-line bg-bg/80 px-4 backdrop-blur-xl md:px-8",
+                banner ? "top-10" : "top-0",
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open menu"
+                className="flex size-9 items-center justify-center rounded-xl text-fg-muted hover:bg-surface-2 lg:hidden"
+              >
+                <Menu className="size-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCommandOpen(true)}
+                data-tour="search"
+                className="flex h-9 w-full max-w-sm items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm text-fg-subtle transition hover:border-line-strong"
+              >
+                <Search className="size-4" />
+                <span className="flex-1 text-left">Search…</span>
+                <kbd className="hidden rounded-md border border-line px-1.5 text-[10px] sm:inline">
+                  ⌘K
+                </kbd>
+              </button>
+              <div className="ml-auto flex items-center gap-1.5">
+                {platform ? (
+                  <PlatformActions />
+                ) : (
+                  <>
+                    <div className="hidden md:block" data-tour="business-switcher">
+                      <BusinessMenu />
+                    </div>
+                    <Link
+                      href="/engine"
+                      data-tour="primary-action"
+                      aria-label="New objective"
+                      title="New objective"
+                      className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand px-2.5 text-sm font-semibold text-brand-fg shadow-[var(--shadow-glow)] transition hover:bg-brand-hover sm:flex xl:px-3.5"
+                    >
+                      <Plus className="size-4" />
+                      <span className="hidden xl:inline">New objective</span>
+                    </Link>
+                  </>
+                )}
+                <ThemeToggle />
+                {!platform && (
+                  <div data-tour="notifications">
+                    <Notifications />
+                  </div>
+                )}
+                <UserMenu />
+              </div>
+            </header>
+            <AnimatePresence mode="wait">
+              <motion.main
+                key={pathname}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="mx-auto w-full max-w-[1400px]"
+              >
+                {children}
+              </motion.main>
+            </AnimatePresence>
+          </div>
+          <CommandMenu open={commandOpen} onClose={() => setCommandOpen(false)} />
         </div>
-        <CommandMenu open={commandOpen} onClose={() => setCommandOpen(false)} />
-      </div>
+      </TourProvider>
     </VariantContext.Provider>
   );
 }
