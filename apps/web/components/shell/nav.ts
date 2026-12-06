@@ -1,5 +1,6 @@
 import {
   Activity,
+  LifeBuoy,
   CircleUser,
   UserCog,
   Building2,
@@ -70,6 +71,7 @@ export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { label: "Engine settings", href: "/engine/settings", icon: SlidersHorizontal },
       { label: "Settings", href: "/settings", icon: Settings },
+      { label: "Help & guides", href: "/help", icon: LifeBuoy },
     ],
   },
 ];
@@ -104,6 +106,7 @@ const PLATFORM_BASE: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { label: "Camluk staff", href: "/admin/staff", icon: UserCog, exact: true },
       { label: "My profile", href: "/admin/profile", icon: CircleUser, exact: true },
+      { label: "Staff guide", href: "/admin/help", icon: LifeBuoy, exact: true },
     ],
   },
 ];
