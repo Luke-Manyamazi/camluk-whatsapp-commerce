@@ -16,6 +16,8 @@ type HeaderBusiness = {
   id: string;
   name: string;
   slug: string;
+  industry?: string | null;
+  city?: string | null;
   status: string;
   created_at: string;
 };
@@ -55,7 +57,14 @@ export default function BusinessHeader({ id, actions }: { id: string; actions?: 
                 </Badge>
               </div>
               <p className="mt-1 text-sm text-fg-muted">
-                /{business.slug} · Created {formatDay(business.created_at)}
+                {[
+                  `/${business.slug}`,
+                  business.industry,
+                  business.city,
+                  `Created ${formatDay(business.created_at)}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             </div>
           </div>
