@@ -95,7 +95,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </Link>
             <div className="mt-3 flex items-center justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-bold">{lead?.customerName || "Lead Details"}</h1>
+                <h1 className="text-2xl font-bold text-fg md:text-[28px]">
+                  {lead?.customerName || "Lead Details"}
+                </h1>
                 <p className="mt-1 text-sm text-fg-muted">Lead details and follow-up management</p>
               </div>
               {lead && (
@@ -157,7 +159,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         rows={6}
-                        className="mt-4 w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-sm text-fg outline-none focus:border-brand"
+                        className="mt-4 w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
                         placeholder="Add notes about this lead..."
                       />
                     </div>
@@ -173,7 +175,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                           <select
                             value={status}
                             onChange={(e) => setStatus(e.target.value)}
-                            className="mt-2 w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-sm"
+                            className="mt-2 w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm"
                           >
                             <option value="">Not specified</option>
                             {statuses.map((s) => (
@@ -190,7 +192,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                           <select
                             value={serviceCategory}
                             onChange={(e) => setServiceCategory(e.target.value)}
-                            className="mt-2 w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-sm"
+                            className="mt-2 w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm"
                           >
                             <option value="">Not specified</option>
                             {SERVICE_CATEGORY_OPTIONS.map((option) => (

@@ -208,7 +208,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ id: st
                         type="text"
                         value={name}
                         onChange={(event) => setName(event.target.value)}
-                        className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-sm text-fg outline-none transition focus:border-brand"
+                        className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm text-fg outline-none transition focus:border-brand"
                       />
                     </div>
 
@@ -225,7 +225,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ id: st
                         type="text"
                         value={category}
                         onChange={(event) => setCategory(event.target.value)}
-                        className="w-full rounded-lg border border-line-strong bg-bg px-4 py-3 text-sm text-fg outline-none transition focus:border-brand"
+                        className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm text-fg outline-none transition focus:border-brand"
                       />
                     </div>
 
@@ -242,7 +242,7 @@ export default function ServiceDetailPage({ params }: { params: Promise<{ id: st
                         value={description}
                         onChange={(event) => setDescription(event.target.value)}
                         rows={5}
-                        className="w-full resize-none rounded-lg border border-line-strong bg-bg px-4 py-3 text-sm text-fg outline-none transition focus:border-brand"
+                        className="w-full resize-none rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm text-fg outline-none transition focus:border-brand"
                       />
                     </div>
 

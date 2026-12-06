@@ -88,7 +88,7 @@ export default function ApprovalCard({
               onChange={(event) => setNote(event.target.value)}
               maxLength={2000}
               placeholder="Optional note"
-              className="w-full rounded-lg border border-line-strong bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
+              className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
             />
             <div className="flex gap-3">
               <button

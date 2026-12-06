@@ -97,7 +97,7 @@ function ProfileForm({ initial, canEdit }: { initial: GrowthProfile; canEdit: bo
               value={lists[list.key]}
               onChange={(event) => setLists({ ...lists, [list.key]: event.target.value })}
               rows={9}
-              className="mt-2 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 text-sm outline-none focus:border-brand disabled:opacity-70"
+              className="mt-2 w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:opacity-70"
             />
           </label>
         ))}
@@ -120,7 +120,7 @@ function ProfileForm({ initial, canEdit }: { initial: GrowthProfile; canEdit: bo
                   onChange={(event) =>
                     setWeights({ ...weights, [key]: Number(event.target.value) })
                   }
-                  className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 outline-none focus:border-brand"
+                  className="mt-1 w-full rounded-xl border border-line-strong bg-surface px-3 py-2 outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
                 />
               </label>
             ))}
@@ -132,7 +132,7 @@ function ProfileForm({ initial, canEdit }: { initial: GrowthProfile; canEdit: bo
                 max={100}
                 value={threshold}
                 onChange={(event) => setThreshold(Number(event.target.value))}
-                className="mt-1 w-full rounded-lg border border-line-strong bg-bg px-3 py-2 outline-none focus:border-brand"
+                className="mt-1 w-full rounded-xl border border-line-strong bg-surface px-3 py-2 outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
               />
             </label>
           </div>
@@ -172,7 +172,7 @@ export default function EngineSettingsPage() {
       <div>
         <section className="min-w-0">
           <header className="px-4 pt-6 md:px-8 md:pt-8">
-            <h1 className="text-2xl font-semibold">Engine settings</h1>
+            <h1 className="text-2xl font-bold text-fg md:text-[28px]">Engine settings</h1>
             <p className="mt-1 text-sm text-fg-muted">
               Who the engine looks for, how it scores them, and how it sends.
               {profile.data?.isDefault && " Showing Camluk's default profile from the website."}

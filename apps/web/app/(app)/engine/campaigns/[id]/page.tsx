@@ -57,7 +57,9 @@ export default function CampaignDetailPage() {
             {detail.data && (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl font-semibold">{detail.data.campaign.name}</h1>
+                  <h1 className="text-2xl font-bold text-fg md:text-[28px]">
+                    {detail.data.campaign.name}
+                  </h1>
                   <p className="mt-1 text-sm text-fg-muted">{detail.data.campaign.summary}</p>
                 </div>
                 <div className="flex items-center gap-3">

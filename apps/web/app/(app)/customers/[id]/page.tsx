@@ -158,7 +158,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
                           required
                           value={form.name}
                           onChange={(e) => setForm({ ...form, name: e.target.value })}
-                          className="mt-2 w-full rounded-lg border border-line-strong bg-bg px-4 py-2.5 text-fg outline-none focus:border-brand"
+                          className="mt-2 w-full rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
                         />
                       </label>
                       <label className="text-sm text-fg-soft">
@@ -167,7 +167,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
                           required
                           value={form.phone}
                           onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                          className="mt-2 w-full rounded-lg border border-line-strong bg-bg px-4 py-2.5 text-fg outline-none focus:border-brand"
+                          className="mt-2 w-full rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
                         />
                       </label>
                       <label className="text-sm text-fg-soft">
@@ -176,7 +176,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
                           type="email"
                           value={form.email}
                           onChange={(e) => setForm({ ...form, email: e.target.value })}
-                          className="mt-2 w-full rounded-lg border border-line-strong bg-bg px-4 py-2.5 text-fg outline-none focus:border-brand"
+                          className="mt-2 w-full rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
                         />
                       </label>
                       <label className="text-sm text-fg-soft">
@@ -188,7 +188,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
                           value={form.tags}
                           onChange={(e) => setForm({ ...form, tags: e.target.value })}
                           placeholder="vip, website, follow-up"
-                          className="mt-2 w-full rounded-lg border border-line-strong bg-bg px-4 py-2.5 text-fg outline-none focus:border-brand"
+                          className="mt-2 w-full rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
                         />
                       </label>
                       <label className="text-sm text-fg-soft md:col-span-2">
@@ -198,7 +198,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
                           value={form.notes}
                           onChange={(e) => setForm({ ...form, notes: e.target.value })}
                           placeholder="Add useful customer notes..."
-                          className="mt-2 w-full resize-y rounded-lg border border-line-strong bg-bg px-4 py-2.5 text-fg outline-none focus:border-brand"
+                          className="mt-2 w-full resize-y rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-fg outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15"
                         />
                       </label>
                     </div>
