@@ -1,27 +1,20 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { requireAuth, requireManager, type AuthenticatedRequest } from "../middleware/auth.js";
 import {
-  createAutomationRule,
-  deleteAutomationRule,
-  duplicateAutomationRule,
   getAutomationRuleById,
   getAutomationRules,
   updateAutomationRule,
 } from "../services/automation.js";
+import {
+  createChangeRequest,
+  listChangeRequests,
+  recordRuleChange,
+} from "../services/automation-governance.js";
 import { evaluateAutomationRules } from "../services/automation-engine.js";
 import { executeAutomationAction } from "../services/automation-actions.js";
 import { supabase } from "../lib/supabase.js";
 import { verifyTenantReferences } from "../services/tenant-references.js";
 const router = Router();
-const validMatchTypes = ["any", "all", "exact", "contains"] as const;
-const validActionTypes = [
-  "send_reply",
-  "create_lead",
-  "update_lead",
-  "change_status",
-  "add_tag",
-  "human_handoff",
-] as const;
 router.post("/test", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { message } = req.body;
@@ -124,129 +117,106 @@ router.get("/rules/:id", requireAuth, async (req: AuthenticatedRequest, res) => 
       .json({ error: "Internal Server Error", message: "Failed to fetch automation rule." });
   }
 });
-router.post("/rules", requireAuth, requireManager, async (req: AuthenticatedRequest, res) => {
-  try {
-    const {
-      name,
-      description,
-      enabled,
-      priority,
-      matchType,
-      keywords,
-      responseText,
-      actionType,
-      actionConfig,
-    } = req.body;
-    if (typeof name !== "string" || !name.trim())
-      return res.status(400).json({ error: "Bad Request", message: "Rule name is required." });
-    if (
-      !Array.isArray(keywords) ||
-      keywords.some((k: unknown) => typeof k !== "string" || !k.trim())
-    )
-      return res
-        .status(400)
-        .json({ error: "Bad Request", message: "Keywords must be a non-empty array of strings." });
-    if (matchType !== undefined && !validMatchTypes.includes(matchType))
-      return res.status(400).json({ error: "Bad Request", message: "Invalid match type." });
-    if (actionType !== undefined && !validActionTypes.includes(actionType))
-      return res.status(400).json({ error: "Bad Request", message: "Invalid action type." });
-    const rule = await createAutomationRule({
-      businessId: req.auth!.businessId,
-      name: name.trim(),
-      description: typeof description === "string" ? description.trim() : null,
-      enabled: typeof enabled === "boolean" ? enabled : true,
-      priority: typeof priority === "number" ? priority : 0,
-      matchType,
-      keywords: keywords.map((k: string) => k.trim()),
-      responseText: typeof responseText === "string" ? responseText.trim() : null,
-      actionType,
-      actionConfig: actionConfig && typeof actionConfig === "object" ? actionConfig : {},
-    });
-    res.status(201).json({ rule });
-  } catch (error) {
-    console.error("Failed to create automation rule:", error);
-    res
-      .status(500)
-      .json({ error: "Internal Server Error", message: "Failed to create automation rule." });
-  }
-});
-router.post(
-  "/rules/:id/duplicate",
+// Rules are managed by Camluk staff through the platform API. Businesses can read them, edit
+// the wording of a rule's reply, and send change requests; nothing else is writable here.
+const MANAGED_MESSAGE =
+  "Automation rules are managed by Camluk. Edit a reply's wording, or send Camluk a change request.";
+const managed = (_req: Request, res: Response) => {
+  res.status(403).json({ error: "Forbidden", message: MANAGED_MESSAGE });
+};
+router.post("/rules", requireAuth, managed);
+router.post("/rules/:id/duplicate", requireAuth, managed);
+router.patch("/rules/:id", requireAuth, managed);
+router.delete("/rules/:id", requireAuth, managed);
+
+const MAX_REPLY = 1000;
+router.patch(
+  "/rules/:id/reply",
   requireAuth,
   requireManager,
   async (req: AuthenticatedRequest, res) => {
     try {
-      const rule = await duplicateAutomationRule(String(req.params.id), req.auth!.businessId);
-      if (!rule)
+      const { responseText } = req.body ?? {};
+      if (typeof responseText !== "string" || !responseText.trim())
+        return res.status(400).json({ error: "Bad Request", message: "Reply text is required." });
+      if (responseText.trim().length > MAX_REPLY)
+        return res.status(400).json({
+          error: "Bad Request",
+          message: `Replies can be at most ${MAX_REPLY} characters.`,
+        });
+      const businessId = req.auth!.businessId;
+      const before = await getAutomationRuleById(String(req.params.id), businessId);
+      if (!before)
         return res.status(404).json({ error: "Not Found", message: "Automation rule not found." });
-      res.status(201).json({ rule });
+      if (!before.response_text)
+        return res.status(403).json({
+          error: "Forbidden",
+          message: "This rule has no customer reply. Ask Camluk to add one.",
+        });
+      const rule = await updateAutomationRule(before.id, businessId, {
+        responseText: responseText.trim(),
+      });
+      if (rule && rule.response_text !== before.response_text)
+        await recordRuleChange({
+          businessId,
+          rule,
+          before,
+          action: "reply_edited",
+          actor: { userId: req.auth!.userId, email: req.auth!.email ?? null, kind: "business" },
+        });
+      res.json({ rule });
     } catch (error) {
-      console.error("Failed to duplicate automation rule:", error);
+      console.error("Failed to update automation reply:", error);
       res
         .status(500)
-        .json({ error: "Internal Server Error", message: "Failed to duplicate automation rule." });
+        .json({ error: "Internal Server Error", message: "Failed to update the reply." });
     }
   },
 );
-router.patch("/rules/:id", requireAuth, requireManager, async (req: AuthenticatedRequest, res) => {
+
+router.get("/requests", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const {
-      name,
-      description,
-      enabled,
-      priority,
-      matchType,
-      keywords,
-      responseText,
-      actionType,
-      actionConfig,
-    } = req.body;
-    if (name !== undefined && (typeof name !== "string" || !name.trim()))
-      return res.status(400).json({ error: "Bad Request", message: "Rule name cannot be empty." });
-    if (
-      keywords !== undefined &&
-      (!Array.isArray(keywords) ||
-        keywords.some((k: unknown) => typeof k !== "string" || !k.trim()))
-    )
-      return res
-        .status(400)
-        .json({ error: "Bad Request", message: "Keywords must be an array of non-empty strings." });
-    if (matchType !== undefined && !validMatchTypes.includes(matchType))
-      return res.status(400).json({ error: "Bad Request", message: "Invalid match type." });
-    if (actionType !== undefined && !validActionTypes.includes(actionType))
-      return res.status(400).json({ error: "Bad Request", message: "Invalid action type." });
-    const rule = await updateAutomationRule(String(req.params.id), req.auth!.businessId, {
-      name: typeof name === "string" ? name.trim() : undefined,
-      description: typeof description === "string" ? description.trim() : description,
-      enabled,
-      priority,
-      matchType,
-      keywords: Array.isArray(keywords) ? keywords.map((k: string) => k.trim()) : undefined,
-      responseText: typeof responseText === "string" ? responseText.trim() : responseText,
-      actionType,
-      actionConfig,
-    });
-    if (!rule)
-      return res.status(404).json({ error: "Not Found", message: "Automation rule not found." });
-    res.json({ rule });
+    res.json({ requests: await listChangeRequests({ businessId: req.auth!.businessId }) });
   } catch (error) {
-    console.error("Failed to update automation rule:", error);
+    console.error("Failed to list automation change requests:", error);
     res
       .status(500)
-      .json({ error: "Internal Server Error", message: "Failed to update automation rule." });
+      .json({ error: "Internal Server Error", message: "Failed to load change requests." });
   }
 });
-router.delete("/rules/:id", requireAuth, requireManager, async (req: AuthenticatedRequest, res) => {
+
+router.post("/requests", requireAuth, requireManager, async (req: AuthenticatedRequest, res) => {
   try {
-    const rule = await deleteAutomationRule(String(req.params.id), req.auth!.businessId);
-    if (!rule)
-      return res.status(404).json({ error: "Not Found", message: "Automation rule not found." });
-    res.json({ message: "Automation rule deleted successfully.", rule });
+    const { message, ruleId } = req.body ?? {};
+    if (typeof message !== "string" || !message.trim())
+      return res
+        .status(400)
+        .json({ error: "Bad Request", message: "Describe the change you need." });
+    if (message.trim().length > 2000)
+      return res
+        .status(400)
+        .json({ error: "Bad Request", message: "Requests can be at most 2000 characters." });
+    const businessId = req.auth!.businessId;
+    let rule: string | null = null;
+    if (ruleId !== undefined && ruleId !== null) {
+      const found =
+        typeof ruleId === "string" ? await getAutomationRuleById(ruleId, businessId) : null;
+      if (!found)
+        return res.status(404).json({ error: "Not Found", message: "Automation rule not found." });
+      rule = found.id;
+    }
+    const request = await createChangeRequest({
+      businessId,
+      ruleId: rule,
+      message: message.trim(),
+      actor: { userId: req.auth!.userId, email: req.auth!.email ?? null, kind: "business" },
+    });
+    res.status(201).json({ request });
   } catch (error) {
-    console.error("Failed to delete automation rule:", error);
+    console.error("Failed to create automation change request:", error);
     res
       .status(500)
-      .json({ error: "Internal Server Error", message: "Failed to delete automation rule." });
+      .json({ error: "Internal Server Error", message: "Failed to send the change request." });
   }
 });
 export default router;

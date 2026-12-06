@@ -5,9 +5,26 @@ import { requirePlatformAdmin, type PlatformAdminRequest } from "../middleware/p
 import {
   createAutomationRule,
   deleteAutomationRule,
+  getAutomationRuleById,
   getAutomationRules,
   updateAutomationRule,
 } from "../services/automation.js";
+import {
+  REQUEST_STATUSES,
+  classifyUpdate,
+  listChangeRequests,
+  listRuleChanges,
+  recordRuleChange,
+  updateChangeRequest,
+  type Actor,
+  type RequestStatus,
+} from "../services/automation-governance.js";
+import {
+  AUTOMATION_TEMPLATES,
+  isRecommended,
+  renderTemplateText,
+  type TemplateContext,
+} from "../lib/automation-templates.js";
 import {
   createWhatsAppChannel,
   listWhatsAppChannelsForBusiness,
@@ -287,6 +304,23 @@ router.patch("/businesses/:id", async (req, res) => {
   }
 });
 
+const actorOf = (req: PlatformAdminRequest): Actor => ({
+  userId: req.platformUserId ?? null,
+  email: req.platformUserEmail ?? null,
+  kind: "platform",
+});
+
+/** The business name and profile, used to fill template replies. */
+async function templateContext(businessId: string): Promise<TemplateContext | null> {
+  const { data, error } = await supabase
+    .from("businesses")
+    .select("*")
+    .eq("id", businessId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as TemplateContext | null) ?? null;
+}
+
 router.get("/businesses/:id/automation", async (req, res) => {
   try {
     res.json({ rules: await getAutomationRules(String(req.params.id)) });
@@ -329,6 +363,12 @@ router.post("/businesses/:id/automation", async (req, res) => {
       actionType,
       actionConfig: actionConfig && typeof actionConfig === "object" ? actionConfig : {},
     });
+    await recordRuleChange({
+      businessId: String(req.params.id),
+      rule,
+      action: "created",
+      actor: actorOf(req),
+    });
     res.status(201).json({ rule });
   } catch (error) {
     console.error("Platform automation create failed:", error);
@@ -349,7 +389,9 @@ router.patch("/businesses/:id/automation/:ruleId", async (req, res) => {
       actionType,
       actionConfig,
     } = req.body ?? {};
-    const rule = await updateAutomationRule(String(req.params.ruleId), String(req.params.id), {
+    const before = await getAutomationRuleById(String(req.params.ruleId), String(req.params.id));
+    if (!before) return res.status(404).json({ message: "Automation rule not found." });
+    const rule = await updateAutomationRule(before.id, String(req.params.id), {
       name: typeof name === "string" ? name.trim() : undefined,
       description: typeof description === "string" ? description.trim() : description,
       enabled,
@@ -361,6 +403,15 @@ router.patch("/businesses/:id/automation/:ruleId", async (req, res) => {
       actionConfig,
     });
     if (!rule) return res.status(404).json({ message: "Automation rule not found." });
+    const action = classifyUpdate(before, rule);
+    if (action)
+      await recordRuleChange({
+        businessId: String(req.params.id),
+        rule,
+        before,
+        action,
+        actor: actorOf(req),
+      });
     res.json({ rule });
   } catch (error) {
     console.error("Platform automation update failed:", error);
@@ -372,10 +423,144 @@ router.delete("/businesses/:id/automation/:ruleId", async (req, res) => {
   try {
     const rule = await deleteAutomationRule(String(req.params.ruleId), String(req.params.id));
     if (!rule) return res.status(404).json({ message: "Automation rule not found." });
+    await recordRuleChange({
+      businessId: String(req.params.id),
+      rule: null,
+      before: rule,
+      action: "deleted",
+      actor: actorOf(req),
+    });
     res.json({ rule });
   } catch (error) {
     console.error("Platform automation delete failed:", error);
     res.status(500).json({ message: "Unable to delete automation rule." });
+  }
+});
+
+router.get("/businesses/:id/automation/history", async (req, res) => {
+  try {
+    res.json({ changes: await listRuleChanges(String(req.params.id)) });
+  } catch (error) {
+    console.error("Platform automation history failed:", error);
+    res.status(500).json({ message: "Unable to load the change history." });
+  }
+});
+
+router.get("/businesses/:id/automation/templates", async (req, res) => {
+  try {
+    const business = await templateContext(String(req.params.id));
+    if (!business) return res.status(404).json({ message: "Business not found." });
+    const existing = new Set(
+      (await getAutomationRules(String(req.params.id))).map((rule) => rule.name.toLowerCase()),
+    );
+    const templates = AUTOMATION_TEMPLATES.map((template) => ({
+      key: template.key,
+      name: template.name,
+      description: template.description,
+      keywords: template.keywords,
+      actionType: template.actionType,
+      priority: template.priority,
+      responseText: renderTemplateText(template.responseText, business),
+      recommended: isRecommended(template, business.industry),
+      added: existing.has(template.name.toLowerCase()),
+    })).sort((a, b) => Number(b.recommended) - Number(a.recommended));
+    res.json({ industry: business.industry ?? null, templates });
+  } catch (error) {
+    console.error("Platform automation templates failed:", error);
+    res.status(500).json({ message: "Unable to load templates." });
+  }
+});
+
+router.post("/businesses/:id/automation/templates", async (req, res) => {
+  try {
+    const keys: unknown = req.body?.keys;
+    if (!Array.isArray(keys) || keys.length === 0 || keys.some((k) => typeof k !== "string"))
+      return res.status(400).json({ message: "Choose at least one template." });
+    const chosen = AUTOMATION_TEMPLATES.filter((template) => keys.includes(template.key));
+    if (chosen.length !== new Set(keys).size)
+      return res.status(400).json({ message: "Unknown template." });
+    const businessId = String(req.params.id);
+    const business = await templateContext(businessId);
+    if (!business) return res.status(404).json({ message: "Business not found." });
+    const existing = new Set(
+      (await getAutomationRules(businessId)).map((rule) => rule.name.toLowerCase()),
+    );
+    const rules = [];
+    for (const template of chosen) {
+      if (existing.has(template.name.toLowerCase())) continue;
+      const rule = await createAutomationRule({
+        businessId,
+        name: template.name,
+        description: template.description,
+        enabled: true,
+        priority: template.priority,
+        matchType: "any",
+        keywords: template.keywords,
+        responseText: renderTemplateText(template.responseText, business),
+        actionType: template.actionType,
+        actionConfig: { template: template.key },
+      });
+      await recordRuleChange({ businessId, rule, action: "template_applied", actor: actorOf(req) });
+      rules.push(rule);
+    }
+    res.status(201).json({ rules, skipped: chosen.length - rules.length });
+  } catch (error) {
+    console.error("Platform automation template apply failed:", error);
+    res.status(500).json({ message: "Unable to add the templates." });
+  }
+});
+
+router.get("/automation-requests", async (req, res) => {
+  try {
+    const status = String(req.query.status ?? "pending");
+    const statuses: readonly RequestStatus[] =
+      status === "all"
+        ? REQUEST_STATUSES
+        : status === "pending"
+          ? ["open", "in_progress"]
+          : REQUEST_STATUSES.includes(status as RequestStatus)
+            ? [status as RequestStatus]
+            : [];
+    if (statuses.length === 0) return res.status(400).json({ message: "Invalid status." });
+    res.json({ requests: await listChangeRequests({ statuses }) });
+  } catch (error) {
+    console.error("Platform change request list failed:", error);
+    res.status(500).json({ message: "Unable to load change requests." });
+  }
+});
+
+router.get("/businesses/:id/automation/requests", async (req, res) => {
+  try {
+    res.json({ requests: await listChangeRequests({ businessId: String(req.params.id) }) });
+  } catch (error) {
+    console.error("Platform change request lookup failed:", error);
+    res.status(500).json({ message: "Unable to load change requests." });
+  }
+});
+
+router.patch("/businesses/:id/automation/requests/:requestId", async (req, res) => {
+  try {
+    const { status, resolutionNote } = req.body ?? {};
+    if (!REQUEST_STATUSES.includes(status))
+      return res.status(400).json({ message: "Invalid request status." });
+    if (
+      resolutionNote !== undefined &&
+      resolutionNote !== null &&
+      (typeof resolutionNote !== "string" || resolutionNote.length > 2000)
+    )
+      return res.status(400).json({ message: "Notes can be at most 2000 characters." });
+    const request = await updateChangeRequest({
+      businessId: String(req.params.id),
+      requestId: String(req.params.requestId),
+      status,
+      resolutionNote: typeof resolutionNote === "string" ? resolutionNote.trim() || null : null,
+      actor: actorOf(req),
+    });
+    if (!request) return res.status(404).json({ message: "Change request not found." });
+    res.json({ request });
+  } catch (error) {
+    console.error("Platform change request update failed:", error);
+    res.status(500).json({ message: "Unable to update the change request." });
   }
 });
 
