@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import { ArrowLeft, Home, LifeBuoy } from "lucide-react";
-import { CompanyLink, Logo } from "@/components/ui/logo";
+import { CompanyBadge, Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/shell/theme";
 
 /** Shared frame for the 404 and error pages: brand, a big code, a message and ways out. */
@@ -93,7 +93,7 @@ export default function StatusPage({
       </section>
 
       <footer className="relative pb-6 text-center text-xs text-fg-subtle">
-        EzGro BusinessOS · a product of <CompanyLink />
+        <CompanyBadge size="xs" label="EzGro BusinessOS · a product of" />
       </footer>
     </main>
   );

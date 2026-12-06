@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { cn } from "@/lib/cn";
 
 export const PRODUCT_NAME = "EzGro BusinessOS";
@@ -74,5 +75,57 @@ export function Logo({
         )}
       </span>
     </span>
+  );
+}
+
+/**
+ * "A product of Camluk Technologies" with the Camluk logo, linked to the company website.
+ * Used wherever EzGro BusinessOS credits its maker.
+ */
+export function CompanyBadge({
+  className,
+  inverted = false,
+  size = "sm",
+  label = "A product of",
+}: {
+  className?: string;
+  inverted?: boolean;
+  size?: "xs" | "sm";
+  label?: string;
+}) {
+  const px = size === "xs" ? 20 : 28;
+  return (
+    <a
+      href={COMPANY_URL}
+      target="_blank"
+      rel="noopener"
+      className={cn(
+        "group inline-flex items-center gap-2 transition",
+        inverted ? "text-white/55 hover:text-white" : "text-fg-subtle hover:text-fg",
+        className,
+      )}
+    >
+      <Image
+        src="/brand/camluk-logo-96.webp"
+        alt="Camluk Technologies logo"
+        width={px}
+        height={px}
+        className={cn(
+          "shrink-0 rounded-md shadow-sm ring-1",
+          inverted ? "ring-white/15" : "ring-line",
+        )}
+      />
+      <span className={size === "xs" ? "text-[11px]" : "text-xs"}>
+        {label}{" "}
+        <span
+          className={cn(
+            "font-semibold underline-offset-2 group-hover:underline",
+            inverted ? "text-white/80" : "text-fg-muted",
+          )}
+        >
+          {COMPANY_NAME}
+        </span>
+      </span>
+    </a>
   );
 }
