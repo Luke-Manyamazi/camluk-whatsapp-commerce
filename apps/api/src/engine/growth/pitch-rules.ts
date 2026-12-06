@@ -42,7 +42,7 @@ export function checkPitch(subject: string, body: string): PitchProblem[] {
   if (LINK.test(text)) {
     problems.push({
       rule: "link",
-      message: "Do not include links; the system adds Camluk's details.",
+      message: "Do not include links; the system adds the business's details.",
     });
   }
   if (OPT_OUT.test(text)) {

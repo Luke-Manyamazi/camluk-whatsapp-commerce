@@ -98,7 +98,7 @@ export function describeOutcome(funnel: ObjectiveFunnel, proposed: boolean): str
   } else if (funnel.qualified === 0) {
     reason = "None of the researched businesses met the qualification threshold.";
   } else if (funnel.matched === 0) {
-    reason = "No qualified business was matched to a Camluk offering.";
+    reason = "No qualified business was matched to one of your services.";
   } else if (funnel.withEmail === 0) {
     reason =
       "No qualified business publishes an email address on its website, so there is no one to send a pitch to.";

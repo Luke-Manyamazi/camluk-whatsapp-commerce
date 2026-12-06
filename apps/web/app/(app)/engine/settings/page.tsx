@@ -175,7 +175,7 @@ export default function EngineSettingsPage() {
             <h1 className="text-2xl font-bold text-fg md:text-[28px]">Engine settings</h1>
             <p className="mt-1 text-sm text-fg-muted">
               Who the engine looks for, how it scores them, and how it sends.
-              {profile.data?.isDefault && " Showing Camluk's default profile from the website."}
+              {profile.data?.isDefault && " Showing the default profile until you save your own."}
             </p>
           </header>
           <div className="space-y-8 p-4 md:p-8">

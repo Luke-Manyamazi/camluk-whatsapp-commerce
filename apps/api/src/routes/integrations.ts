@@ -203,7 +203,7 @@ export function createIntegrationsRouter(options: {
 
   router.post("/n8n/test", (req: AuthenticatedRequest, res: Response) =>
     start(req, res, "echo", async () => ({
-      message: "Camluk round-trip check",
+      message: "EzGro round-trip check",
       requestedAt: new Date().toISOString(),
     })),
   );
@@ -224,9 +224,9 @@ export function createIntegrationsRouter(options: {
       return {
         from,
         to,
-        subject: parsed.data.subject ?? "Camluk engine: test email",
+        subject: parsed.data.subject ?? "EzGro BusinessOS: test email",
         text:
-          "This is a test email from the Camluk AI Business Engine.\n\n" +
+          "This is a test email from the EzGro BusinessOS AI Business Engine.\n\n" +
           "If you can read it, the API → n8n → email provider → callback path works.",
         purpose: "test",
       };

@@ -88,7 +88,7 @@ describe("safe fetching", () => {
       assert.match(result.contentHash, /^[0-9a-f]{64}$/);
     }
     const ua = await fetcher.fetchPage(BUSINESS, `${origin}/user-agent`);
-    assert.ok(ua.ok && ua.body.startsWith("CamlukResearchBot/1.0"));
+    assert.ok(ua.ok && ua.body.startsWith("EzGroResearchBot/1.0"));
     await fetcher.close();
   });
 

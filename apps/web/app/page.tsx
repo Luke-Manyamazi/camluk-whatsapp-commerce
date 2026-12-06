@@ -33,8 +33,8 @@ import { ThemeToggle } from "@/components/shell/theme";
 import { cn } from "@/lib/cn";
 
 const WHATSAPP =
-  "https://wa.me/27621071140?text=Hi%20Camluk%2C%20I%27d%20like%20to%20know%20more%20about%20the%20platform";
-const EMAIL = "mailto:info@camluk.co.za?subject=Camluk%20platform";
+  "https://wa.me/27621071140?text=Hi%2C%20I%27d%20like%20to%20know%20more%20about%20EzGro%20BusinessOS";
+const EMAIL = "mailto:info@camluk.co.za?subject=EzGro%20BusinessOS";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const reveal = {
@@ -81,13 +81,14 @@ function Nav() {
   const links = [
     ["Features", "#features"],
     ["AI engine", "#engine"],
-    ["Trust", "#trust"],
+    ["How it works", "#how-it-works"],
+    ["Pricing", "#pricing"],
     ["FAQ", "#faq"],
   ];
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-line/60 bg-bg/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-5">
-        <Link href="/" aria-label="Camluk home">
+        <Link href="/" aria-label="EzGro BusinessOS home">
           <Logo />
         </Link>
         <nav className="ml-6 hidden items-center gap-1 md:flex">
@@ -238,7 +239,7 @@ function ProductPreview() {
           <span className="size-2.5 rounded-full bg-[#febc2e]" />
           <span className="size-2.5 rounded-full bg-[#28c840]" />
           <span className="mx-auto rounded-lg bg-surface-2 px-10 py-1 text-[11px] text-fg-subtle">
-            app.camluk.co.za/dashboard
+            EzGro BusinessOS · Dashboard
           </span>
         </div>
         <div className="grid grid-cols-[200px_1fr] overflow-hidden rounded-2xl border border-line bg-bg max-md:grid-cols-1">
@@ -377,8 +378,9 @@ function Hero() {
           transition={{ duration: 0.7, delay: 0.2, ease }}
           className="mx-auto mt-6 max-w-2xl text-lg text-fg-muted md:text-xl"
         >
-          Camluk answers your customers on WhatsApp, keeps every lead in one CRM, and runs an AI
-          engine that finds, qualifies and pitches new business — with your approval at every step.
+          EzGro BusinessOS answers your customers on WhatsApp, keeps every lead in one CRM, and runs
+          an AI engine that finds, qualifies and pitches new business, with your approval at every
+          step.
         </motion.p>
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -466,7 +468,7 @@ function Features() {
             From first message <span className="text-gradient-brand">to closed deal</span>
           </>
         }
-        body="Camluk brings your WhatsApp sales, your customers and your growth engine together, so nothing slips through the cracks."
+        body="EzGro BusinessOS brings your WhatsApp sales, your customers and your growth engine together, so nothing slips through the cracks."
       />
       <div className="mx-auto mt-14 grid max-w-6xl gap-4 px-5 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map((feature, i) => {
@@ -613,7 +615,7 @@ function Trust() {
             AI that works for you, <span className="text-gradient-brand">never around you.</span>
           </h2>
           <p className="mt-4 text-lg text-fg-muted">
-            Automation should save you time without putting your reputation at risk. Camluk keeps a
+            Automation should save you time without putting your reputation at risk. EzGro keeps a
             person in charge of every decision that reaches the outside world.
           </p>
         </motion.div>
@@ -638,10 +640,188 @@ function Trust() {
   );
 }
 
+const ONBOARDING_STEPS: { icon: LucideIcon; title: string; body: string }[] = [
+  {
+    icon: MessageCircle,
+    title: "Tell us about your business",
+    body: "A short call about what you sell, who you sell to and how customers reach you today.",
+  },
+  {
+    icon: Workflow,
+    title: "We set everything up",
+    body: "We connect your WhatsApp Business number, load your services and switch on replies for your most common questions.",
+  },
+  {
+    icon: Users,
+    title: "Your team gets its logins",
+    body: "Owners get an invite, set a password and take a two-minute guided tour of the platform.",
+  },
+  {
+    icon: Radar,
+    title: "Grow with the AI engine",
+    body: "Describe your ideal customer. The engine finds and pitches them, and nothing goes out until you approve it.",
+  },
+];
+
+function HowItWorks() {
+  return (
+    <section id="how-it-works" className="scroll-mt-20 py-24">
+      <SectionTitle
+        eyebrow="How it works"
+        title="Live in days, not months"
+        body="We set EzGro BusinessOS up with you, so you can focus on selling instead of configuring software."
+      />
+      <div className="mx-auto mt-14 grid max-w-6xl gap-5 px-5 md:grid-cols-2 lg:grid-cols-4">
+        {ONBOARDING_STEPS.map((step, i) => {
+          const Icon = step.icon;
+          return (
+            <motion.div
+              key={step.title}
+              {...reveal}
+              transition={{ ...reveal.transition, delay: i * 0.08 }}
+              className="relative rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]"
+            >
+              <span className="flex items-center justify-between">
+                <span className="bg-gradient-brand flex size-11 items-center justify-center rounded-2xl text-brand-fg shadow-[var(--shadow-glow)]">
+                  <Icon className="size-5" />
+                </span>
+                <span className="font-display text-3xl font-extrabold text-fg-subtle/30">
+                  0{i + 1}
+                </span>
+              </span>
+              <h3 className="mt-5 font-semibold text-fg">{step.title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{step.body}</p>
+            </motion.div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+type Plan = {
+  name: string;
+  tagline: string;
+  features: string[];
+  highlighted?: boolean;
+};
+
+// Placeholder plans: names, limits and prices are not final and will be set at public launch.
+const PLANS: Plan[] = [
+  {
+    name: "Starter",
+    tagline: "For a single business getting organised on WhatsApp.",
+    features: [
+      "1 WhatsApp Business number",
+      "Shared inbox, customers and leads",
+      "Managed automation for common questions",
+      "Up to 3 team members",
+      "Email support",
+    ],
+  },
+  {
+    name: "Growth",
+    tagline: "For businesses ready to find new customers with AI.",
+    highlighted: true,
+    features: [
+      "Everything in Starter",
+      "AI Business Engine: prospecting and pitches",
+      "Approved email campaigns with tracking",
+      "Up to 10 team members",
+      "Priority support",
+    ],
+  },
+  {
+    name: "Scale",
+    tagline: "For multi-branch businesses and larger teams.",
+    features: [
+      "Everything in Growth",
+      "Multiple WhatsApp numbers and branches",
+      "Custom automation and integrations",
+      "Unlimited team members",
+      "Dedicated success manager",
+    ],
+  },
+];
+
+function Pricing() {
+  return (
+    <section id="pricing" className="scroll-mt-20 py-24">
+      <SectionTitle
+        eyebrow="Pricing"
+        title="Simple plans, coming soon"
+        body="EzGro BusinessOS is in early access. We're running it on our own business first, and we'll publish plans and prices at public launch."
+      />
+      <motion.div
+        {...reveal}
+        className="mx-auto mt-8 flex max-w-xl items-center justify-center gap-2 rounded-full border border-warning/30 bg-warning/10 px-4 py-2 text-center text-xs font-semibold text-warning"
+      >
+        <Sparkles className="size-3.5 shrink-0" /> Placeholder plans. Features and prices are not
+        final.
+      </motion.div>
+      <div className="mx-auto mt-10 grid max-w-6xl gap-5 px-5 lg:grid-cols-3">
+        {PLANS.map((plan, i) => (
+          <motion.div
+            key={plan.name}
+            {...reveal}
+            transition={{ ...reveal.transition, delay: i * 0.08 }}
+            className={cn(
+              "relative flex flex-col rounded-3xl border p-7",
+              plan.highlighted
+                ? "border-brand/40 bg-surface shadow-[var(--shadow-lift)] ring-4 ring-brand/10"
+                : "border-line bg-surface shadow-[var(--shadow-card)]",
+            )}
+          >
+            {plan.highlighted && (
+              <span className="bg-gradient-brand absolute -top-3 left-7 rounded-full px-3 py-1 text-xs font-bold text-brand-fg">
+                Most popular
+              </span>
+            )}
+            <h3 className="text-lg font-bold text-fg">{plan.name}</h3>
+            <p className="mt-1 min-h-10 text-sm text-fg-muted">{plan.tagline}</p>
+            <div className="mt-6 flex items-baseline gap-1.5">
+              <span className="font-display text-4xl font-extrabold text-fg">$&mdash;</span>
+              <span className="text-sm text-fg-muted">/ month</span>
+            </div>
+            <p className="mt-1 text-xs font-medium text-fg-subtle">Price announced at launch</p>
+            <ul className="mt-6 flex-1 space-y-3">
+              {plan.features.map((feature) => (
+                <li key={feature} className="flex gap-2.5 text-sm text-fg-soft">
+                  <Check className="mt-0.5 size-4 shrink-0 text-success" /> {feature}
+                </li>
+              ))}
+            </ul>
+            <a
+              href={WHATSAPP}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(
+                "mt-8 inline-flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition",
+                plan.highlighted
+                  ? "bg-brand text-brand-fg shadow-[var(--shadow-glow)] hover:bg-brand-hover"
+                  : "border border-line-strong text-fg hover:bg-surface-2",
+              )}
+            >
+              Join early access <ArrowRight className="size-4" />
+            </a>
+          </motion.div>
+        ))}
+      </div>
+      <p className="mx-auto mt-8 max-w-2xl px-5 text-center text-sm text-fg-muted">
+        Setup and onboarding are included during early access. Need something specific?{" "}
+        <a href="#contact" className="font-semibold text-brand-ink hover:underline">
+          Talk to us
+        </a>
+        .
+      </p>
+    </section>
+  );
+}
+
 const FAQS = [
   [
     "Do I need a WhatsApp Business account?",
-    "Yes — Camluk connects to the WhatsApp Business Platform through Meta. We help you set up your number as part of onboarding.",
+    "Yes. EzGro BusinessOS connects to the WhatsApp Business Platform through Meta, and our team sets up your number as part of onboarding.",
   ],
   [
     "Will the AI send emails without asking me?",
@@ -657,7 +837,15 @@ const FAQS = [
   ],
   [
     "Can I try it before talking to sales?",
-    "Yes. The live demo runs the real product on sample data — no account or credit card needed.",
+    "Yes. The live demo runs the real product on sample data, with no account or credit card needed.",
+  ],
+  [
+    "How much does it cost?",
+    "We're in early access and running EzGro BusinessOS on our own business first. Plans and prices will be published at public launch. Join early access and we'll be in touch.",
+  ],
+  [
+    "Who makes EzGro BusinessOS?",
+    "EzGro BusinessOS is a product of Camluk Technologies, a technology company serving businesses across Zimbabwe and South Africa.",
   ],
 ];
 
@@ -721,7 +909,7 @@ function Contact() {
             Ready to turn WhatsApp into your best sales channel?
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-lg text-white/70">
-            Try the demo now, or talk to the Camluk team about setting it up for your business.
+            Try the demo now, or talk to us about early access for your business.
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <ButtonLink href="/demo" size="lg">
@@ -755,7 +943,10 @@ function Footer() {
         <div>
           <Logo />
           <p className="mt-3 max-w-xs text-sm text-fg-muted">
-            WhatsApp commerce and AI growth for businesses in Zimbabwe and South Africa.
+            WhatsApp sales, CRM and AI growth for businesses in Zimbabwe and South Africa.
+          </p>
+          <p className="mt-2 text-xs font-semibold text-fg-subtle">
+            A product of Camluk Technologies
           </p>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-fg-muted">
@@ -764,6 +955,9 @@ function Footer() {
           </a>
           <a href="#engine" className="hover:text-fg">
             AI engine
+          </a>
+          <a href="#pricing" className="hover:text-fg">
+            Pricing
           </a>
           <Link href="/demo" className="hover:text-fg">
             Live demo
@@ -776,7 +970,8 @@ function Footer() {
           </a>
         </div>
         <p className="w-full text-xs text-fg-subtle">
-          © {new Date().getFullYear()} Camluk Technologies. All rights reserved.
+          © {new Date().getFullYear()} Camluk Technologies. EzGro BusinessOS is a product of Camluk
+          Technologies. All rights reserved.
         </p>
       </div>
     </footer>
@@ -810,7 +1005,9 @@ export default function LandingPage() {
         </div>
         <Features />
         <Engine />
+        <HowItWorks />
         <Trust />
+        <Pricing />
         <Faq />
         <Contact />
       </main>

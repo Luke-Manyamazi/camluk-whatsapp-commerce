@@ -1,8 +1,10 @@
-# Camluk WhatsApp Commerce
+# EzGro BusinessOS
 
-WhatsApp-first business automation platform for Camluk Technologies.
+WhatsApp sales, CRM and an AI Business Engine for African businesses. **EzGro BusinessOS is a product of Camluk Technologies.**
 
-> **In progress: Camluk AI Business Engine.** This repository is evolving into a multi-tenant AI business engine with controlled autonomy. The architecture proposal, repository audit and milestone plan are in [`docs/ai-engine/`](docs/ai-engine/README.md). The existing WhatsApp and CRM functionality below is unchanged.
+The repository keeps its original name (`camluk-whatsapp-commerce`); code identifiers, storage keys and database objects still use the `camluk` prefix and should not be renamed.
+
+> **In progress: the AI Business Engine.** This repository is evolving into a multi-tenant AI business engine with controlled autonomy. The architecture proposal, repository audit and milestone plan are in [`docs/ai-engine/`](docs/ai-engine/README.md). The existing WhatsApp and CRM functionality below is unchanged.
 
 ## What it does
 

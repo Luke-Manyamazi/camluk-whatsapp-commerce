@@ -4,7 +4,7 @@
  * "*" wildcards and "$" end anchors. Crawl-delay is honoured when present.
  */
 
-export const USER_AGENT_TOKEN = "camlukresearchbot";
+export const USER_AGENT_TOKEN = "ezgroresearchbot";
 
 interface Rule {
   allow: boolean;

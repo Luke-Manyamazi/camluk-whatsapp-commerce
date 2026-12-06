@@ -1,6 +1,12 @@
 import { cn } from "@/lib/cn";
 
-/** Camluk logomark: a "C" ring with a spark, on the brand gradient. */
+export const PRODUCT_NAME = "EzGro BusinessOS";
+export const COMPANY_NAME = "Camluk Technologies";
+
+/**
+ * EzGro logomark: an "E" whose bars step up in length like a growth chart, on the brand
+ * gradient.
+ */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <span
@@ -11,27 +17,46 @@ export function LogoMark({ className }: { className?: string }) {
       aria-hidden
     >
       <svg viewBox="0 0 24 24" className="size-5" fill="none">
-        <path
-          d="M17.5 7.2A7 7 0 1 0 17.5 16.8"
-          stroke="#1c0e03"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        />
-        <circle cx="17.6" cy="12" r="2.1" fill="#1c0e03" />
+        <path d="M6.5 5v14" stroke="#1c0e03" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M6.5 18.6h5" stroke="#1c0e03" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M6.5 12h8" stroke="#1c0e03" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M6.5 5.4h11" stroke="#1c0e03" strokeWidth="2.6" strokeLinecap="round" />
+        <circle cx="19.2" cy="5.4" r="1.6" fill="#1c0e03" />
       </svg>
     </span>
   );
 }
 
-export function Logo({ className, subtitle }: { className?: string; subtitle?: string }) {
+/** Wordmark: "EzGro BusinessOS", with an optional line underneath (e.g. the app area). */
+export function Logo({
+  className,
+  subtitle,
+  inverted = false,
+}: {
+  className?: string;
+  subtitle?: string;
+  inverted?: boolean;
+}) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark />
       <span className="leading-tight">
-        <span className="block font-display text-[17px] font-bold tracking-tight text-fg">
-          Camluk
+        <span
+          className={cn(
+            "block whitespace-nowrap font-display text-[17px] font-bold tracking-tight",
+            inverted ? "text-white" : "text-fg",
+          )}
+        >
+          EzGro{" "}
+          <span className={cn("font-semibold", inverted ? "text-white/60" : "text-fg-muted")}>
+            BusinessOS
+          </span>
         </span>
-        {subtitle && <span className="block text-[11px] text-fg-subtle">{subtitle}</span>}
+        {subtitle && (
+          <span className={cn("block text-[11px]", inverted ? "text-white/50" : "text-fg-subtle")}>
+            {subtitle}
+          </span>
+        )}
       </span>
     </span>
   );

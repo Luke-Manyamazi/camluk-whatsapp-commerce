@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { Activity, Building2, Check, Lock, ShieldCheck, Sparkles } from "lucide-react";
-import { Logo, LogoMark } from "@/components/ui/logo";
+import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/shell/theme";
 
 const POINTS = [
@@ -27,10 +27,9 @@ function StaffLayout({ children }: { children: ReactNode }) {
       <section className="relative order-2 flex flex-col px-5 py-6 sm:px-10 lg:order-1">
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-2.5">
-            <LogoMark />
-            <span className="font-display text-lg font-bold text-fg">Camluk</span>
+            <Logo />
             <span className="rounded-md border border-line-strong bg-surface-2 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-              Platform
+              Console
             </span>
           </span>
           <ThemeToggle />
@@ -90,7 +89,8 @@ function StaffLayout({ children }: { children: ReactNode }) {
           </ul>
         </div>
         <p className="relative text-xs text-white/35">
-          © {new Date().getFullYear()} Camluk Technologies · Internal use only
+          © {new Date().getFullYear()} Camluk Technologies · EzGro platform console · Internal use
+          only
         </p>
       </aside>
     </main>
@@ -112,9 +112,8 @@ export default function AuthLayout({
         <div className="bg-gradient-brand absolute -left-32 -top-32 size-[28rem] rounded-full opacity-40 blur-[120px]" />
         <div className="bg-gradient-brand absolute -bottom-40 right-0 size-96 rounded-full opacity-25 blur-[120px]" />
         <div className="bg-grid absolute inset-0 opacity-[0.06] [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_70%)]" />
-        <Link href="/" className="relative flex items-center gap-2.5">
-          <LogoMark />
-          <span className="font-display text-xl font-bold">Camluk</span>
+        <Link href="/" className="relative">
+          <Logo inverted subtitle="A product of Camluk Technologies" />
         </Link>
         <div className="relative my-auto max-w-md">
           <motion.h2
@@ -158,7 +157,8 @@ export default function AuthLayout({
           </motion.div>
         </div>
         <p className="relative text-xs text-white/40">
-          © {new Date().getFullYear()} Camluk Technologies
+          © {new Date().getFullYear()} Camluk Technologies. EzGro BusinessOS is a product of Camluk
+          Technologies.
         </p>
       </aside>
 

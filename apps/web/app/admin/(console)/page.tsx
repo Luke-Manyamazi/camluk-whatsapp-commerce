@@ -87,7 +87,7 @@ export default function PlatformOverviewPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#ff9a3d]">
               Platform control centre
             </p>
-            <h1 className="mt-2 text-3xl font-bold md:text-4xl">Manage every Camluk business</h1>
+            <h1 className="mt-2 text-3xl font-bold md:text-4xl">Manage every EzGro business</h1>
             <p className="mt-2 max-w-xl text-sm text-white/65">
               Each business is an isolated tenant. Create them, set them up and keep an eye on their
               health from here{roleLabel ? ` — signed in as ${roleLabel}` : ""}.
@@ -257,7 +257,7 @@ export default function PlatformOverviewPage() {
       <Card>
         <CardHeader
           title="Tenant lifecycle"
-          description="How a business goes from sign-up to live on Camluk"
+          description="How a business goes from sign-up to live on EzGro"
         />
         <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-5">
           {LIFECYCLE.map((step, i) => {

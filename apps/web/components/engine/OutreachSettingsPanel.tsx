@@ -82,8 +82,8 @@ function Form({
         </label>
         {live && (
           <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning">
-            Live mode emails real prospects. Only the owner can save this. Make sure Camluk&apos;s
-            data-protection obligations (POTRAZ) are covered first.
+            Live mode emails real prospects. Only the owner can save this. Make sure your
+            business&apos;s data-protection obligations (POTRAZ) are covered first.
           </p>
         )}
         <div className="grid gap-4 md:grid-cols-2">
@@ -103,7 +103,7 @@ function Form({
               value={form.senderName}
               onChange={(e) => set("senderName", e.target.value)}
               className="mt-1 w-full rounded-xl border border-line-strong bg-surface px-3 py-2"
-              placeholder="Camluk Technologies"
+              placeholder="Your business name"
             />
           </label>
           <label className="block text-sm md:col-span-2">

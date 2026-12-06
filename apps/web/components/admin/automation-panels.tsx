@@ -416,7 +416,7 @@ export function HistoryPanel({ businessId }: { businessId: string }) {
                   </div>
                   <p className="mt-0.5 text-xs text-fg-muted">
                     {change.actor_email ?? "Unknown user"} ·{" "}
-                    {change.actor_kind === "business" ? "Business" : "Camluk"}
+                    {change.actor_kind === "business" ? "Business" : "EzGro team"}
                   </p>
                   {diff.length > 0 && (
                     <>
@@ -497,7 +497,7 @@ export function PendingRequestsCard() {
             <Badge tone="warning">{requests.length} waiting</Badge>
           </span>
         }
-        description="Businesses asking Camluk to change their WhatsApp automation."
+        description="Businesses asking the EzGro team to change their WhatsApp automation."
       />
       <ul className="divide-y divide-line">
         {requests.slice(0, 5).map((request) => (

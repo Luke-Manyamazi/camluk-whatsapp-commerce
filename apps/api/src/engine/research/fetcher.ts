@@ -7,7 +7,7 @@ import { isPublicAddress } from "./address-policy.js";
 import { policyForRobotsResponse, type RobotsPolicy } from "./robots.js";
 
 export const DEFAULT_USER_AGENT =
-  "CamlukResearchBot/1.0 (+https://camluk.co.za/bot; respects robots.txt)";
+  "EzGroResearchBot/1.0 (EzGro BusinessOS by Camluk Technologies; +https://camluk.co.za; respects robots.txt)";
 
 export type FetchFailure =
   | "invalid_url"

@@ -50,7 +50,7 @@ export const BUSINESS_TOUR: TourStep[] = [
     route: "/automation",
     target: "nav:/automation",
     title: "Automation",
-    body: "The rules that answer common WhatsApp questions and create leads. Fine-tune reply wording here, or ask the Camluk team for changes.",
+    body: "The rules that answer common WhatsApp questions and create leads. Fine-tune reply wording here, or ask the EzGro team for changes.",
   },
   {
     id: "engine",

@@ -137,7 +137,7 @@ export default function ProspectPage({ params }: { params: Promise<{ id: string 
                     )}
                     {detail.data.match && (
                       <div className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-5">
-                        <h2 className="font-semibold">Best Camluk offering</h2>
+                        <h2 className="font-semibold">Best matching service</h2>
                         <p className="mt-2 text-lg">{detail.data.match.service}</p>
                         <p className="mt-2 text-sm text-fg-soft">{detail.data.match.rationale}</p>
                         <p className="mt-2 text-xs text-fg-subtle">

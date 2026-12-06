@@ -83,7 +83,7 @@ export default function SignInForm({ portal }: { portal: Portal }) {
         }
       }
     } catch {
-      return fail("Couldn't reach Camluk. Check your connection and try again.");
+      return fail("Couldn't reach EzGro. Check your connection and try again.");
     }
 
     router.replace(safeNext(params.get("next"), portal));

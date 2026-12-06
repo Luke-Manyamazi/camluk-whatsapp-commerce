@@ -11,7 +11,7 @@ import {
 import type { HelpGuide } from "./types";
 
 export const ADMIN_GUIDE: HelpGuide = {
-  title: "Camluk staff guide",
+  title: "EzGro staff guide",
   description:
     "How to run the platform: onboard businesses, configure WhatsApp and automation, handle change requests and manage staff.",
   sections: [
@@ -27,7 +27,7 @@ export const ADMIN_GUIDE: HelpGuide = {
           summary:
             "Staff use the platform sign-in at /admin/login, separate from the business sign-in. Staff accounts always use a Camluk email address.",
           steps: [
-            "Open the invite email from Camluk, set your password, and you'll land on the staff sign-in.",
+            "Open the invite email from EzGro BusinessOS, set your password, and you'll land on the staff sign-in.",
             "Sign in at /admin/login with your @camluk.co.zw email.",
             "A short tour runs on your first visit. Follow it or click Skip tour.",
           ],
@@ -63,13 +63,13 @@ export const ADMIN_GUIDE: HelpGuide = {
       id: "overview",
       title: "Platform overview",
       icon: LayoutGrid,
-      intro: "The health of every business on Camluk.",
+      intro: "The health of every business on EzGro BusinessOS.",
       articles: [
         {
           id: "read-overview",
           title: "Read the overview",
           summary:
-            "Totals across all businesses, tenant health, the most active businesses, and anything waiting on Camluk.",
+            "Totals across all businesses, tenant health, the most active businesses, and anything waiting on us.",
           steps: [
             "Check the totals: businesses, members, customers and conversations.",
             "Tenant health shows how many businesses are active, suspended or archived.",
@@ -144,7 +144,7 @@ export const ADMIN_GUIDE: HelpGuide = {
       title: "Configuration: WhatsApp and automation",
       icon: Wrench,
       intro:
-        "Rules and WhatsApp channels are managed by Camluk. Businesses can only edit reply wording and send change requests.",
+        "Rules and WhatsApp channels are managed by us, the EzGro team. Businesses can only edit reply wording and send change requests.",
       articles: [
         {
           id: "templates",
@@ -176,10 +176,11 @@ export const ADMIN_GUIDE: HelpGuide = {
         {
           id: "history",
           title: "Check the change history",
-          summary: "Every rule change, by Camluk or the business, with who, when and what changed.",
+          summary:
+            "Every rule change, by the EzGro team or the business, with who, when and what changed.",
           steps: [
             "Scroll to Change history in Configuration.",
-            "Orange dots are Camluk changes; purple dots are business edits.",
+            "Orange dots are EzGro team changes; purple dots are business edits.",
             "Click Show changes to see before and after values.",
           ],
         },
@@ -187,7 +188,7 @@ export const ADMIN_GUIDE: HelpGuide = {
           id: "whatsapp",
           title: "Connect a WhatsApp number",
           summary:
-            "Links the business's WhatsApp Business number so messages reach Camluk and replies go out.",
+            "Links the business's WhatsApp Business number so messages reach EzGro and replies go out.",
           steps: [
             "In Configuration → WhatsApp channels, enter a name, the WhatsApp Business Account ID and the Phone Number ID from Meta.",
             "Enter the access token and the verify token, then save.",
@@ -203,7 +204,7 @@ export const ADMIN_GUIDE: HelpGuide = {
       id: "requests",
       title: "Change requests",
       icon: Inbox,
-      intro: "Businesses ask Camluk for automation changes from their Automation page.",
+      intro: "Businesses ask us for automation changes from their Automation page.",
       articles: [
         {
           id: "handle-request",

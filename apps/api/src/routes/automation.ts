@@ -117,10 +117,10 @@ router.get("/rules/:id", requireAuth, async (req: AuthenticatedRequest, res) => 
       .json({ error: "Internal Server Error", message: "Failed to fetch automation rule." });
   }
 });
-// Rules are managed by Camluk staff through the platform API. Businesses can read them, edit
+// Rules are managed by the EzGro team (Camluk staff) through the platform API. Businesses can read them, edit
 // the wording of a rule's reply, and send change requests; nothing else is writable here.
 const MANAGED_MESSAGE =
-  "Automation rules are managed by Camluk. Edit a reply's wording, or send Camluk a change request.";
+  "Automation rules are managed by the EzGro team. Edit a reply's wording, or send the EzGro team a change request.";
 const managed = (_req: Request, res: Response) => {
   res.status(403).json({ error: "Forbidden", message: MANAGED_MESSAGE });
 };
@@ -151,7 +151,7 @@ router.patch(
       if (!before.response_text)
         return res.status(403).json({
           error: "Forbidden",
-          message: "This rule has no customer reply. Ask Camluk to add one.",
+          message: "This rule has no customer reply. Ask the EzGro team to add one.",
         });
       const rule = await updateAutomationRule(before.id, businessId, {
         responseText: responseText.trim(),

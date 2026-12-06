@@ -255,10 +255,10 @@ export default function BusinessAdminPage() {
             <div className="relative flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-ink">
-                  Camluk-managed configuration
+                  Managed by the EzGro team
                 </p>
                 <h2 className="mt-1 text-lg font-semibold text-fg">
-                  Technical setup stays with Camluk
+                  Technical setup stays with us
                 </h2>
                 <p className="mt-1 max-w-2xl text-sm text-fg-muted">
                   Automation rules, WhatsApp Business channels and protected integration credentials
