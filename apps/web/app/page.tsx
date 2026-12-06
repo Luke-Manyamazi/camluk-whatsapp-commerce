@@ -29,7 +29,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { Logo } from "@/components/ui/logo";
+import { COMPANY_URL, CompanyLink, Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/shell/theme";
 import { cn } from "@/lib/cn";
 
@@ -821,7 +821,7 @@ function Pricing() {
   );
 }
 
-const FAQS = [
+const FAQS: [string, React.ReactNode][] = [
   [
     "Do I need a WhatsApp Business account?",
     "Yes. EzGro BusinessOS connects to the WhatsApp Business Platform through Meta, and our team sets up your number as part of onboarding.",
@@ -842,7 +842,12 @@ const FAQS = [
     "How much does it cost?",
     "We're in early access and running EzGro BusinessOS on our own business first. Plans and prices will be published at public launch. Join early access and we'll be in touch.",
   ],
-  ["Who makes EzGro BusinessOS?", "EzGro BusinessOS is a product of Camluk Technologies."],
+  [
+    "Who makes EzGro BusinessOS?",
+    <>
+      EzGro BusinessOS is a product of <CompanyLink className="font-semibold text-brand-ink" />.
+    </>,
+  ],
 ];
 
 function Faq() {
@@ -948,7 +953,7 @@ function Footer() {
             WhatsApp sales, CRM and AI growth for growing businesses.
           </p>
           <p className="mt-2 text-xs font-semibold text-fg-subtle">
-            A product of Camluk Technologies
+            A product of <CompanyLink />
           </p>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-fg-muted">
@@ -973,13 +978,13 @@ function Footer() {
           <a href={PHONE} className="hover:text-fg">
             {PHONE_LABEL}
           </a>
-          <a href="https://camluk.co.za" className="hover:text-fg">
-            camluk.co.za
+          <a href={COMPANY_URL} target="_blank" rel="noopener" className="hover:text-fg">
+            camluk.co.zw
           </a>
         </div>
         <p className="w-full text-xs text-fg-subtle">
-          © {new Date().getFullYear()} Camluk Technologies. EzGro BusinessOS is a product of Camluk
-          Technologies. All rights reserved.
+          © {new Date().getFullYear()} <CompanyLink />. EzGro BusinessOS is a product of{" "}
+          <CompanyLink />. All rights reserved.
         </p>
       </div>
     </footer>

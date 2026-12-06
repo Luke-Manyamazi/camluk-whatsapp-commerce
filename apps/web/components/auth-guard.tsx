@@ -7,14 +7,25 @@ import { supabase } from "@/lib/supabase";
 import { isDemoMode } from "@/lib/demo";
 import { checkPortalAccess, clearPortalAccessCache, portalFor } from "@/lib/portal-access";
 
-const PUBLIC_PATHS = new Set([
-  "/",
-  "/demo",
-  "/login",
-  "/admin/login",
-  "/forgot-password",
-  "/reset-password",
-]);
+// Private areas of the app. Anything else (the landing page, sign-in screens, and unknown
+// addresses, which show the 404 page) renders without a session.
+const PRIVATE_PREFIXES = [
+  "/dashboard",
+  "/conversations",
+  "/leads",
+  "/customers",
+  "/services",
+  "/automation",
+  "/engine",
+  "/settings",
+  "/help",
+  "/admin",
+];
+const SIGN_IN_PATHS = new Set(["/admin/login"]);
+
+const isPrivate = (pathname: string) =>
+  !SIGN_IN_PATHS.has(pathname) &&
+  PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 
 /** Signed-out visitors go to the sign-in screen of the portal they were trying to reach. */
 const signInFor = (pathname: string, reason?: string) => {
@@ -39,7 +50,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   // The demo needs no account; it never touches real data (see lib/demo.ts). Read through
   // useSyncExternalStore so the server render and hydration agree.
   const demo = useSyncExternalStore(subscribeNoop, isDemoMode, () => false);
-  const isPublicPath = PUBLIC_PATHS.has(pathname) || demo;
+  const isPublicPath = !isPrivate(pathname) || demo;
   const portal = portalFor(pathname);
   const [state, setState] = useState<{ key: string; status: Status }>({
     key: "",
@@ -50,7 +61,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const status: Status = state.key === key ? state.status : "checking";
 
   useEffect(() => {
-    if (PUBLIC_PATHS.has(pathname) || isDemoMode()) return;
+    if (!isPrivate(pathname) || isDemoMode()) return;
     let active = true;
     const slowTimer = window.setTimeout(() => {
       if (active)

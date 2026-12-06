@@ -2,6 +2,21 @@ import { cn } from "@/lib/cn";
 
 export const PRODUCT_NAME = "EzGro BusinessOS";
 export const COMPANY_NAME = "Camluk Technologies";
+export const COMPANY_URL = "https://camluk.co.zw";
+
+/** "Camluk Technologies", linked to the company website. */
+export function CompanyLink({ className }: { className?: string }) {
+  return (
+    <a
+      href={COMPANY_URL}
+      target="_blank"
+      rel="noopener"
+      className={cn("underline-offset-2 hover:underline", className)}
+    >
+      {COMPANY_NAME}
+    </a>
+  );
+}
 
 /**
  * EzGro logomark: an "E" whose bars step up in length like a growth chart, on the brand
