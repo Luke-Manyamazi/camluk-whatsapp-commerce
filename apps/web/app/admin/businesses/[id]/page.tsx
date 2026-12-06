@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
@@ -23,6 +22,7 @@ import { apiFetch } from "@/lib/api";
 import { errorMessage } from "@/lib/query";
 import BusinessHeader from "@/components/admin/business-header";
 import BusinessProfileCard from "@/components/admin/business-profile-card";
+import PurgeBusiness from "@/components/admin/purge-business";
 import type { BusinessProfile } from "@/components/admin/profile-fields";
 import { formatDay } from "@/components/admin/tenant";
 import { Badge } from "@/components/ui/badge";
@@ -311,12 +311,6 @@ export default function BusinessAdminPage() {
                         : "Reactivate business"}
                   </Button>
                 )}
-                <Link
-                  href="/dashboard"
-                  className="text-sm font-semibold text-brand-ink hover:underline"
-                >
-                  Open business app →
-                </Link>
               </div>
             </Card>
             <Card className="border-danger/25">
@@ -334,7 +328,7 @@ export default function BusinessAdminPage() {
                     <Archive className="size-4" /> Archive business
                   </Button>
                 ) : (
-                  <p className="text-sm font-medium text-fg-muted">This business is archived.</p>
+                  <PurgeBusiness business={business} />
                 )}
               </div>
             </Card>
