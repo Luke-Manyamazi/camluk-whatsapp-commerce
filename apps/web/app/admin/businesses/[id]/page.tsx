@@ -22,6 +22,8 @@ import {
 import { apiFetch } from "@/lib/api";
 import { errorMessage } from "@/lib/query";
 import BusinessHeader from "@/components/admin/business-header";
+import BusinessProfileCard from "@/components/admin/business-profile-card";
+import type { BusinessProfile } from "@/components/admin/profile-fields";
 import { formatDay } from "@/components/admin/tenant";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -49,7 +51,7 @@ type Business = {
   services: number;
   whatsappChannels?: number;
   members: Member[];
-};
+} & Partial<Record<keyof BusinessProfile, string | null>>;
 
 const ROLE_TONE = { owner: "brand", admin: "violet", member: "neutral" } as const;
 
@@ -245,6 +247,8 @@ export default function BusinessAdminPage() {
               </dl>
             </Card>
           </div>
+
+          <BusinessProfileCard business={business} />
 
           <Card className="relative overflow-hidden">
             <div className="bg-gradient-brand pointer-events-none absolute -right-16 -top-16 size-48 rounded-full opacity-10 blur-3xl" />

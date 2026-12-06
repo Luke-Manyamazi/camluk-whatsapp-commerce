@@ -288,3 +288,31 @@ describe("durable queue", () => {
     }
   });
 });
+
+describe("business profile", () => {
+  test("agents get the business profile as context", async () => {
+    const { loadEffectiveAgent } = await import("../../src/engine/agents/registry.js");
+    await db.query(
+      `update public.businesses
+          set industry = 'Hardware retail', city = 'Harare', country = 'Zimbabwe',
+              description = 'Sells building supplies to contractors.'
+        where id = $1`,
+      [businessA],
+    );
+    const agent = await loadEffectiveAgent(db, businessA, "market_researcher");
+    assert.match(agent.systemPrompt, /About the business:\nName: A\nIndustry: Hardware retail/);
+    assert.match(agent.systemPrompt, /What it does: Sells building supplies to contractors\./);
+    assert.match(agent.systemPrompt, /Location: Harare, Zimbabwe/);
+    const other = await loadEffectiveAgent(db, businessB, "market_researcher");
+    assert.doesNotMatch(other.systemPrompt, /Hardware retail/);
+  });
+
+  test("profile columns reject invalid values", async () => {
+    assert.equal(
+      await errorCode(
+        db.query(`update public.businesses set currency = 'usd' where id = $1`, [businessB]),
+      ),
+      "23514",
+    );
+  });
+});

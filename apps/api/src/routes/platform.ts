@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { supabase } from "../lib/supabase.js";
+import { PROFILE_COLUMNS, parseBusinessProfile } from "../lib/business-profile.js";
 import { requirePlatformAdmin, type PlatformAdminRequest } from "../middleware/platform-admin.js";
 import {
   createAutomationRule,
@@ -15,6 +16,40 @@ import {
 
 const router = Router();
 router.use(requirePlatformAdmin);
+
+const BASE_COLUMNS = "id, name, slug, status, created_at";
+const BUSINESS_COLUMNS = `${BASE_COLUMNS}, ${PROFILE_COLUMNS}`;
+
+/** True when the business profile migration has not been applied to this database yet. */
+function missingProfileColumns(error: { code?: string; message?: string } | null): boolean {
+  return Boolean(
+    error &&
+    (error.code === "42703" ||
+      error.code === "PGRST204" ||
+      /column .* does not exist|Could not find the '.*' column/i.test(error.message ?? "")),
+  );
+}
+type BusinessRow = {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  created_at: string;
+  [column: string]: unknown;
+};
+type RowResult = { data: BusinessRow | null; error: { code?: string; message: string } | null };
+const PROFILE_PENDING =
+  "The business profile is not available until the latest database migration is applied.";
+
+/** Where invite links send a new owner to choose a password: the requesting web app. */
+function inviteRedirect(origin: string | undefined): string | undefined {
+  const allowed = (process.env.CORS_ORIGINS || "http://localhost:3000")
+    .split(",")
+    .map((value) => value.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  const base = origin && allowed.includes(origin) ? origin : allowed[0];
+  return base ? `${base}/reset-password` : undefined;
+}
 
 router.get("/me", (req: PlatformAdminRequest, res) => {
   res.json({ userId: req.platformUserId, role: req.platformRole });
@@ -80,11 +115,14 @@ router.get("/businesses", async (_req, res) => {
 
 router.get("/businesses/:id", async (req, res) => {
   try {
-    const { data: business, error } = await supabase
-      .from("businesses")
-      .select("id, name, slug, status, created_at")
-      .eq("id", String(req.params.id))
-      .maybeSingle();
+    const lookup = (columns: string) =>
+      supabase
+        .from("businesses")
+        .select(columns)
+        .eq("id", String(req.params.id))
+        .maybeSingle() as unknown as Promise<RowResult>;
+    let { data: business, error } = await lookup(BUSINESS_COLUMNS);
+    if (missingProfileColumns(error)) ({ data: business, error } = await lookup(BASE_COLUMNS));
     if (error) throw error;
     if (!business) return res.status(404).json({ message: "Business not found." });
     const { data: memberships, error: memberError } = await supabase
@@ -108,7 +146,10 @@ router.get("/businesses/:id", async (req, res) => {
 
 router.post("/businesses", async (req, res) => {
   try {
-    const { name, slug, ownerEmail, ownerPassword, ownerName } = req.body ?? {};
+    const { name, slug, ownerEmail, ownerPassword, ownerName, profile } = req.body ?? {};
+    const inviteOwner = req.body?.inviteOwner === true;
+    const parsedProfile = parseBusinessProfile(profile);
+    if (!parsedProfile.ok) return res.status(400).json({ message: parsedProfile.message });
     if (typeof name !== "string" || !name.trim())
       return res.status(400).json({ message: "Business name is required." });
     if (typeof slug !== "string" || !slug.trim())
@@ -139,19 +180,29 @@ router.post("/businesses", async (req, res) => {
     const existingUser = existingUsers.users.find(
       (user) => user.email?.toLowerCase() === cleanEmail,
     );
+    const displayName =
+      typeof ownerName === "string" && ownerName.trim() ? ownerName.trim() : cleanEmail;
     if (existingUser) ownerUserId = existingUser.id;
-    else {
-      if (typeof ownerPassword !== "string")
+    else if (inviteOwner) {
+      const { data: invited, error: inviteError } = await supabase.auth.admin.inviteUserByEmail(
+        cleanEmail,
+        { data: { display_name: displayName }, redirectTo: inviteRedirect(req.get("origin")) },
+      );
+      if (inviteError || !invited.user)
         return res
           .status(400)
-          .json({ message: "A password is required when creating a new owner account." });
+          .json({ message: inviteError?.message ?? "Unable to send the owner invite." });
+      ownerUserId = invited.user.id;
+    } else {
+      if (typeof ownerPassword !== "string")
+        return res.status(400).json({
+          message: "Send an invite, or set a password, to create a new owner account.",
+        });
       const { data: createdUser, error: userError } = await supabase.auth.admin.createUser({
         email: cleanEmail,
         password: ownerPassword,
         email_confirm: true,
-        user_metadata: {
-          display_name: typeof ownerName === "string" ? ownerName.trim() : cleanEmail,
-        },
+        user_metadata: { display_name: displayName },
       });
       if (userError || !createdUser.user)
         return res
@@ -159,11 +210,19 @@ router.post("/businesses", async (req, res) => {
           .json({ message: userError?.message ?? "Unable to create owner account." });
       ownerUserId = createdUser.user.id;
     }
-    const { data: business, error: businessError } = await supabase
-      .from("businesses")
-      .insert({ name: name.trim(), slug: cleanSlug, status: "active" })
-      .select("id, name, slug, status, created_at")
-      .single();
+    const insert = (row: Record<string, unknown>, columns: string) =>
+      supabase
+        .from("businesses")
+        .insert(row)
+        .select(columns)
+        .single() as unknown as Promise<RowResult>;
+    const baseRow = { name: name.trim(), slug: cleanSlug, status: "active" };
+    let { data: business, error: businessError } = await insert(
+      { ...baseRow, ...parsedProfile.profile },
+      BUSINESS_COLUMNS,
+    );
+    if (missingProfileColumns(businessError))
+      ({ data: business, error: businessError } = await insert(baseRow, BASE_COLUMNS));
     if (businessError || !business)
       return res
         .status(400)
@@ -178,7 +237,12 @@ router.post("/businesses", async (req, res) => {
     }
     res.status(201).json({
       business,
-      owner: { userId: ownerUserId, email: cleanEmail, existingAccount: Boolean(existingUser) },
+      owner: {
+        userId: ownerUserId,
+        email: cleanEmail,
+        existingAccount: Boolean(existingUser),
+        invited: !existingUser && inviteOwner,
+      },
     });
   } catch (error) {
     console.error("Platform business creation failed:", error);
@@ -188,15 +252,32 @@ router.post("/businesses", async (req, res) => {
 
 router.patch("/businesses/:id", async (req, res) => {
   try {
-    const { status } = req.body ?? {};
-    if (!["active", "suspended", "archived"].includes(status))
-      return res.status(400).json({ message: "Invalid business status." });
+    const { status, name, profile } = req.body ?? {};
+    const updates: Record<string, unknown> = {};
+    if (status !== undefined) {
+      if (!["active", "suspended", "archived"].includes(status))
+        return res.status(400).json({ message: "Invalid business status." });
+      updates.status = status;
+    }
+    if (name !== undefined) {
+      if (typeof name !== "string" || !name.trim() || name.trim().length > 120)
+        return res.status(400).json({ message: "Business name is required." });
+      updates.name = name.trim();
+    }
+    if (profile !== undefined) {
+      const parsed = parseBusinessProfile(profile);
+      if (!parsed.ok) return res.status(400).json({ message: parsed.message });
+      Object.assign(updates, parsed.profile);
+    }
+    if (Object.keys(updates).length === 0)
+      return res.status(400).json({ message: "Nothing to update." });
     const { data, error } = await supabase
       .from("businesses")
-      .update({ status })
+      .update(updates)
       .eq("id", String(req.params.id))
-      .select("id, name, slug, status, created_at")
+      .select(profile === undefined ? BASE_COLUMNS : BUSINESS_COLUMNS)
       .maybeSingle();
+    if (missingProfileColumns(error)) return res.status(503).json({ message: PROFILE_PENDING });
     if (error) throw error;
     if (!data) return res.status(404).json({ message: "Business not found." });
     res.json({ business: data });

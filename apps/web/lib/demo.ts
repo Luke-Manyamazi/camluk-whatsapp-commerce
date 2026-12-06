@@ -1017,6 +1017,28 @@ const tenants = [
   ["Dinas Day Care", "dinas-day-care", "archived", 1, 0, 0, 0, 1, 0, 80],
 ] as const;
 
+const tenantProfiles: Record<string, Record<string, string | null>> = {
+  savanna: {
+    industry: "Hardware & building supplies",
+    description:
+      "Sells cement, roofing, paint and plumbing supplies to contractors and homeowners, with delivery across Harare and Mashonaland East.",
+    city: "Harare",
+    phone: "+263 77 210 4455",
+    email: "sales@savanna.co.zw",
+    website: "https://savanna.co.zw",
+  },
+  "mbare-fresh": {
+    industry: "Food & beverage",
+    description: "Wholesale fresh produce for restaurants, schools and corner shops.",
+    city: "Harare",
+    phone: "+263 71 555 0192",
+  },
+  "hillside-academy": { industry: "Education", city: "Bulawayo" },
+  "kopje-auto": { industry: "Automotive", city: "Harare" },
+  "matopos-lodge": { industry: "Hospitality & tourism", city: "Matobo" },
+  "dinas-day-care": {},
+};
+
 type DemoTenant = {
   id: string;
   name: string;
@@ -1028,6 +1050,7 @@ type DemoTenant = {
   leads: number;
   conversations: number;
   services: number;
+  [profileField: string]: string | number | null;
 };
 
 const platform: { businesses: DemoTenant[] } = {
@@ -1043,6 +1066,16 @@ const platform: { businesses: DemoTenant[] } = {
       leads,
       conversations,
       services,
+      industry: null,
+      description: null,
+      city: null,
+      phone: null,
+      email: null,
+      website: null,
+      country: "Zimbabwe",
+      timezone: "Africa/Harare",
+      currency: "USD",
+      ...tenantProfiles[slug],
     }),
   ),
 };
@@ -1062,6 +1095,7 @@ function platformFetch(p: string, method: string, body: Record<string, unknown>)
         leads: 0,
         conversations: 0,
         services: 0,
+        ...((body.profile as Record<string, string>) ?? {}),
       };
       platform.businesses.unshift(business);
       return { business };
@@ -1115,7 +1149,13 @@ function platformFetch(p: string, method: string, body: Record<string, unknown>)
           },
         ],
       };
-    if (method === "PATCH" && typeof body.status === "string") b.status = body.status;
+    if (method === "PATCH") {
+      if (typeof body.status === "string") b.status = body.status;
+      if (typeof body.name === "string") b.name = body.name;
+      if (body.profile && typeof body.profile === "object")
+        for (const [key, value] of Object.entries(body.profile as Record<string, string>))
+          b[key] = value.trim() ? value.trim() : null;
+    }
     return {
       business: {
         ...b,
