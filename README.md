@@ -110,6 +110,21 @@ select id, 'super_admin' from auth.users where lower(email) = '<admin email>'
 on conflict (user_id) do nothing;
 ```
 
+## AI Business Engine
+
+The engine (`apps/api/src/engine`, design in `docs/ai-engine/`) adds objectives, specialist agents, a durable task queue, policy-gated tools and human approvals. It is available in the dashboard under **AI Engine** and **Approvals**.
+
+Server-side configuration (API and worker only, never the browser):
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Supabase pooled Postgres connection string (required by the engine) |
+| `ENGINE_MODEL_PROVIDER` | `demo` (default: deterministic, no key, no cost) or `anthropic` |
+| `ANTHROPIC_API_KEY` | Required only with `ENGINE_MODEL_PROVIDER=anthropic` |
+| `ENGINE_INLINE_WORKER` | `true` runs the worker inside the API process (staging); production uses a separate worker |
+
+Run the worker on its own with `npm run start:worker --workspace=@camluk/api` (or `dev:worker` locally). Without `DATABASE_URL` the engine routes answer 503 and the rest of the app works as before.
+
 ## Testing
 
 ```bash

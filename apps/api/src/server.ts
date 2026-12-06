@@ -12,6 +12,11 @@ import settingsRouter from "./routes/settings.js";
 import platformRouter from "./routes/platform.js";
 import platformOnboardingRouter from "./routes/platform-onboarding.js";
 import businessesRouter from "./routes/businesses.js";
+import { createEngineRouter } from "./routes/engine.js";
+import { getEnginePool } from "./engine/db.js";
+import { createModelProvider } from "./engine/models/index.js";
+import { EngineWorker } from "./engine/queue/worker.js";
+import { createBuiltinToolRegistry } from "./engine/tools/builtin.js";
 import { requireAuth } from "./middleware/auth.js";
 import {
   apiRateLimit,
@@ -66,6 +71,17 @@ app.use("/api/customers", customersRouter);
 app.use("/api/whatsapp", whatsappRouter);
 app.use("/api/automation", automationRouter);
 app.use("/api/settings", settingsRouter);
+app.use("/api/engine", createEngineRouter({ getDb: getEnginePool, authenticate: requireAuth }));
+
+// Staging/development: run the engine worker inside the API process
+// (ENGINE_INLINE_WORKER=true). Production runs it as a separate Render background worker.
+if (process.env.ENGINE_INLINE_WORKER === "true" && process.env.DATABASE_URL) {
+  new EngineWorker({
+    db: getEnginePool(),
+    provider: createModelProvider(),
+    registry: createBuiltinToolRegistry(),
+  }).start(Number(process.env.ENGINE_POLL_MS ?? 3000));
+}
 app.use((error: unknown, _req: Request, res: express.Response, _next: express.NextFunction) => {
   if (error instanceof Error && error.message.includes("CORS")) {
     res.status(403).json({ error: "Forbidden", message: "Origin is not allowed." });

@@ -10,7 +10,9 @@
     "test": "node --import tsx --test \"src/**/*.test.ts\" \"test/static/**/*.test.ts\"",
     "start": "node dist/server.js",
     "test:db": "node --import tsx --test --test-concurrency=1 \"test/db/**/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.test.json"
+    "typecheck": "tsc -p tsconfig.test.json",
+    "dev:worker": "tsx watch src/worker.ts",
+    "start:worker": "node dist/worker.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
