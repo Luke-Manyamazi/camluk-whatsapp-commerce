@@ -200,6 +200,18 @@ router.post("/businesses", async (req, res) => {
     );
     const displayName =
       typeof ownerName === "string" && ownerName.trim() ? ownerName.trim() : cleanEmail;
+    if (existingUser) {
+      const { data: staffRow } = await supabase
+        .from("platform_admins")
+        .select("user_id")
+        .eq("user_id", existingUser.id)
+        .maybeSingle();
+      if (staffRow)
+        return res.status(409).json({
+          message:
+            "That email belongs to a Camluk staff login. Use a separate email for the business owner.",
+        });
+    }
     if (existingUser) ownerUserId = existingUser.id;
     else if (inviteOwner) {
       const { data: invited, error: inviteError } = await supabase.auth.admin.inviteUserByEmail(

@@ -1,5 +1,7 @@
 import {
   Activity,
+  CircleUser,
+  UserCog,
   Building2,
   ClipboardCheck,
   Inbox,
@@ -95,6 +97,13 @@ const PLATFORM_BASE: Array<{ label: string; items: NavItem[] }> = [
       { label: "Overview", href: "/admin", icon: LayoutGrid, exact: true },
       { label: "Businesses", href: "/admin/businesses", icon: Building2, exact: true },
       { label: "Create business", href: "/admin/businesses/new", icon: PlusCircle, exact: true },
+    ],
+  },
+  {
+    label: "Team",
+    items: [
+      { label: "Camluk staff", href: "/admin/staff", icon: UserCog, exact: true },
+      { label: "My profile", href: "/admin/profile", icon: CircleUser, exact: true },
     ],
   },
 ];

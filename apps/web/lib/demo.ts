@@ -1236,7 +1236,102 @@ const platform: { businesses: DemoTenant[] } = {
   ),
 };
 
+const demoStaff = {
+  you: "demo-admin",
+  profile: { name: "Demo Admin" as string | null },
+  staff: [
+    {
+      userId: "demo-admin",
+      role: "super_admin",
+      email: "admin@camluk.co.zw",
+      name: "Demo Admin",
+      addedAt: days(120),
+      lastSignInAt: days(0.01),
+      status: "active",
+    },
+    {
+      userId: "demo-staff-2",
+      role: "support_admin",
+      email: "rudo@camluk.co.zw",
+      name: "Rudo Chikwanha",
+      addedAt: days(40),
+      lastSignInAt: days(1),
+      status: "active",
+    },
+    {
+      userId: "demo-staff-3",
+      role: "support_admin",
+      email: "farai@camluk.co.zw",
+      name: "Farai Ncube",
+      addedAt: days(2),
+      lastSignInAt: null,
+      status: "invited",
+    },
+  ] as {
+    userId: string;
+    role: string;
+    email: string;
+    name: string;
+    addedAt: string;
+    lastSignInAt: string | null;
+    status: string;
+  }[],
+};
+
+function staffFetch(p: string, method: string, body: Record<string, unknown>): unknown {
+  if (p === "/api/platform/profile") {
+    if (method === "PATCH") demoStaff.profile.name = String(body.name ?? "").trim();
+    const me = demoStaff.staff[0];
+    return {
+      profile: {
+        userId: me.userId,
+        email: me.email,
+        name: demoStaff.profile.name,
+        role: me.role,
+        addedAt: me.addedAt,
+        lastSignInAt: me.lastSignInAt,
+        staffDomain: true,
+      },
+    };
+  }
+  if (p === "/api/platform/staff") {
+    if (method === "POST") {
+      const email = String(body.email ?? "").toLowerCase();
+      if (!email.endsWith("@camluk.co.zw"))
+        throw new Error("Staff accounts must use a Camluk email address (@camluk.co.zw).");
+      const member = {
+        userId: `demo-staff-${Date.now()}`,
+        role: String(body.role ?? "support_admin"),
+        email,
+        name: String(body.name ?? ""),
+        addedAt: new Date().toISOString(),
+        lastSignInAt: null,
+        status: "invited",
+      };
+      demoStaff.staff.push(member);
+      return { staff: member };
+    }
+    return {
+      staff: demoStaff.staff,
+      allowedDomains: ["camluk.co.zw"],
+      canManage: true,
+      currentUserId: demoStaff.you,
+    };
+  }
+  const match = p.match(/^\/api\/platform\/staff\/([^/]+)(\/resend)?$/);
+  if (match) {
+    const member = demoStaff.staff.find((m) => m.userId === match[1]);
+    if (match[2]) return { resent: true };
+    if (method === "DELETE") demoStaff.staff = demoStaff.staff.filter((m) => m !== member);
+    if (method === "PATCH" && member) member.role = String(body.role);
+    return { staff: member, removed: method === "DELETE" };
+  }
+  return undefined;
+}
+
 function platformFetch(p: string, method: string, body: Record<string, unknown>): unknown {
+  const staffResult = staffFetch(p, method, body);
+  if (staffResult !== undefined) return staffResult;
   const seg = p.split("/").filter(Boolean).slice(1); // platform, businesses|onboarding, id, …
   if (p === "/api/platform/businesses") {
     if (method === "POST") {
