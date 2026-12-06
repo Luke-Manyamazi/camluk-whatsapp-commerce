@@ -30,6 +30,10 @@ const searchInput = z
   .object({
     query: z.string().trim().min(3).max(200),
     maxResults: z.number().int().min(1).max(20).optional(),
+    regionCode: z
+      .string()
+      .regex(/^[A-Z]{2}$/, "Use a two-letter uppercase country code such as ZW or ZA")
+      .optional(),
   })
   .strict();
 
@@ -39,7 +43,7 @@ export function discoverySearch(
   return {
     key: "discovery.search",
     description:
-      "Search an authorised business directory (Google Places, Zimbabwe) for businesses matching a segment, e.g. 'private schools in Harare'. Returns candidates; save the relevant ones with prospects.create_candidate.",
+      "Search an authorised business directory (Google Places) for businesses matching a segment. Write a short directory-style query naming a business type and a place, e.g. 'private schools in Harare' or 'logistics companies in Johannesburg' — never a full sentence. Set regionCode to the country's two-letter code (ZW Zimbabwe, the default; ZA South Africa; BW, ZM, MZ, NA). Returns candidates; save the relevant ones with prospects.create_candidate. If nothing comes back, try a broader business type or a bigger city.",
     riskClass: "external_read",
     input: searchInput,
     // A licensed API, not crawling: robots.txt and per-site rate limits do not apply.
@@ -50,8 +54,17 @@ export function discoverySearch(
       const results = await provider.search({
         query: input.query,
         maxResults: input.maxResults ?? 10,
+        ...(input.regionCode ? { regionCode: input.regionCode } : {}),
       });
-      return { source: provider.name, candidates: results };
+      return {
+        source: provider.name,
+        query: input.query,
+        regionCode: input.regionCode ?? "ZW",
+        candidates: results,
+        ...(results.length === 0
+          ? { note: "No businesses matched. Try a broader business type or a bigger city." }
+          : {}),
+      };
     },
   };
 }

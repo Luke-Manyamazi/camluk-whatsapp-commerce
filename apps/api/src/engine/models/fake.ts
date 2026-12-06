@@ -1,3 +1,4 @@
+import { businessSearchFromObjective } from "../research/search-query.js";
 import type {
   ContentBlock,
   ModelProvider,
@@ -74,7 +75,7 @@ export class DemoModelProvider implements ModelProvider {
         .split("\n")[0]
         .replace(/^Objective:\s*/, "")
         .slice(0, 200);
-      return toolCall("discovery__search", { query: objective || "businesses in Harare" }, id);
+      return toolCall("discovery__search", businessSearchFromObjective(objective), id);
     }
     if (available.has("prospects__create_candidate")) {
       const candidates = (resultOf("discovery__search")?.candidates ?? []) as Array<
