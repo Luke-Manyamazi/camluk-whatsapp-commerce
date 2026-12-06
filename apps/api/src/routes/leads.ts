@@ -1,16 +1,10 @@
 import { Router } from "express";
 import { getLeads, getLeadById, createLead, updateLead } from "../services/leads.js";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
+import { isServiceCategory } from "../services/service-categories.js";
 
 const router = Router();
 const leadStatuses = ["new", "contacted", "qualified", "converted", "lost"];
-const serviceCategories = [
-  "general",
-  "web-development",
-  "business-software",
-  "ai-automation",
-  "cloud-deployment",
-];
 
 router.get("/", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
@@ -20,7 +14,7 @@ router.get("/", requireAuth, async (req: AuthenticatedRequest, res) => {
     const service = typeof req.query.service === "string" ? req.query.service : "";
     if (status && !leadStatuses.includes(status))
       return res.status(400).json({ message: "Invalid lead status filter." });
-    if (service && !serviceCategories.includes(service))
+    if (service && !isServiceCategory(service))
       return res.status(400).json({ message: "Invalid service filter." });
     res.json(await getLeads(req.auth!.businessId, page, limit, status, service));
   } catch (error) {
@@ -47,7 +41,7 @@ router.post("/", requireAuth, async (req: AuthenticatedRequest, res) => {
   if (
     serviceCategory !== undefined &&
     serviceCategory !== null &&
-    !serviceCategories.includes(serviceCategory)
+    !isServiceCategory(serviceCategory)
   )
     return res.status(400).json({ message: "Invalid service category." });
   if (notes !== undefined && notes !== null && typeof notes !== "string")
@@ -69,7 +63,7 @@ router.patch("/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
   if (
     serviceCategory !== undefined &&
     serviceCategory !== null &&
-    !serviceCategories.includes(serviceCategory)
+    !isServiceCategory(serviceCategory)
   )
     return res.status(400).json({ message: "Invalid service category." });
   if (notes !== undefined && typeof notes !== "string")

@@ -1,5 +1,7 @@
 "use client";
 
+import { SERVICE_CATEGORY_OPTIONS, serviceCategoryLabel } from "@/lib/service-categories";
+
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -27,13 +29,7 @@ type Summary = {
   converted: number;
   lost: number;
 };
-function formatServiceCategory(category: string | null) {
-  if (!category) return "Not specified";
-  return category
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
+const formatServiceCategory = serviceCategoryLabel;
 function statusClasses(status: string) {
   switch (status) {
     case "new":
@@ -58,13 +54,7 @@ export default function LeadsPage() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [service, setService] = useState("");
-  const services = [
-    "web-development",
-    "business-software",
-    "ai-automation",
-    "cloud-deployment",
-    "general",
-  ];
+  const services = SERVICE_CATEGORY_OPTIONS;
   const query = useQuery({
     queryKey: ["leads", "list", { page, status, service }],
     queryFn: () => {
@@ -134,9 +124,9 @@ export default function LeadsPage() {
                   className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-300 outline-none"
                 >
                   <option value="">All services</option>
-                  {services.map((value) => (
-                    <option key={value} value={value}>
-                      {formatServiceCategory(value)}
+                  {services.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
                     </option>
                   ))}
                 </select>
