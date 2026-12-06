@@ -119,9 +119,12 @@ export async function ingestInboundEvents(
     unmatched: 0,
   };
   for (const event of events) {
-    // Classification can call a model: do it before opening the transaction.
+    // Only replies to our own (non-test) messages are classified: unrelated mail in the
+    // reply mailbox never reaches a model. Classification runs outside the transaction.
+    const preMatch = event.type === "reply" ? await matchMessage(db, businessId, event) : null;
     const reply = { subject: event.subject ?? "", text: event.text ?? "" };
-    const classified = event.type === "reply" ? await classifyReply(reply, classifier) : null;
+    const classified =
+      preMatch && !preMatch.test_delivery ? await classifyReply(reply, classifier) : null;
 
     await withTransaction(db, async (tx) => {
       const message = await matchMessage(tx, businessId, event);

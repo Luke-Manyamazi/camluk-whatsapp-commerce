@@ -509,7 +509,8 @@ test("inbound events: bounces, opt-out replies, interested replies, auto-replies
       ["<reply-1@mail>", "unsubscribe", "rules", true],
       ["<reply-2@mail>", "interested", "model", false],
       ["<reply-3@mail>", "auto_reply", "rules", true],
-      ["<unknown@mail>", "interested", "model", false],
+      // Unrelated mail is recorded but never sent to a model.
+      ["<unknown@mail>", null, null, true],
     ],
   );
 
