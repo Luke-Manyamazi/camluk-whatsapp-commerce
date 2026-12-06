@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/roboto";
 import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 import AuthGuard from "@/components/auth-guard";
