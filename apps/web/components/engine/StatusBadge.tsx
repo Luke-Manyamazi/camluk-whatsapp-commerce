@@ -17,6 +17,8 @@ const styles: Record<string, string> = {
   qualified: "bg-emerald-500/10 text-emerald-300",
   disqualified: "bg-slate-500/10 text-slate-400",
   converted: "bg-emerald-500/10 text-emerald-300",
+  draft: "bg-slate-500/10 text-slate-300",
+  proposed: "bg-amber-500/10 text-amber-300",
   expired: "bg-slate-500/10 text-slate-400",
   superseded: "bg-slate-500/10 text-slate-400",
 };

@@ -302,3 +302,35 @@ test("prospects and evidence are scoped to the business; only managers manage th
   });
   assert.equal(removed.status, 204);
 });
+
+test("growth profile: default until saved; validated; managers only; per business", async () => {
+  const initial = await call(users.memberA, "GET", "/api/engine/growth-profile");
+  assert.equal(initial.status, 200);
+  assert.equal(initial.body.isDefault, true);
+  const profile = initial.body.profile;
+
+  const updated = {
+    ...profile,
+    icp: { ...profile.icp, industries: ["schools", "healthcare"] },
+    qualifyThreshold: 70,
+  };
+  assert.equal(
+    (await call(users.memberA, "PUT", "/api/engine/growth-profile", updated)).status,
+    403,
+  );
+  const badWeights = { ...updated, weights: { fit: 0.5, need: 0.5, reach: 0.5 } };
+  assert.equal(
+    (await call(users.ownerA, "PUT", "/api/engine/growth-profile", badWeights)).status,
+    400,
+  );
+  const saved = await call(users.ownerA, "PUT", "/api/engine/growth-profile", updated);
+  assert.equal(saved.status, 200);
+
+  const reread = await call(users.memberA, "GET", "/api/engine/growth-profile");
+  assert.equal(reread.body.isDefault, false);
+  assert.deepEqual(reread.body.profile.icp.industries, ["schools", "healthcare"]);
+  assert.equal(reread.body.profile.qualifyThreshold, 70);
+  // Another business still sees the default.
+  const other = await call(users.adminB, "GET", "/api/engine/growth-profile");
+  assert.equal(other.body.isDefault, true);
+});

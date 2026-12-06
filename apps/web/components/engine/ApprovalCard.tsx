@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { AGENT_NAMES, canApprove, formatDateTime, type Approval } from "@/lib/engine";
 import { errorMessage } from "@/lib/query";
+import CampaignPreview, { isCampaignPayload } from "./CampaignPreview";
 import StatusBadge from "./StatusBadge";
 
 /**
@@ -56,14 +57,28 @@ export default function ApprovalCard({
         <StatusBadge status={approval.status} />
       </div>
 
-      <details className="mt-4 rounded-lg border border-slate-800 bg-slate-950">
-        <summary className="cursor-pointer px-4 py-2 text-sm text-slate-300">
-          Exactly what you are approving
-        </summary>
-        <pre className="max-h-80 overflow-auto px-4 pb-4 text-xs text-slate-300">
-          {JSON.stringify(approval.payload, null, 2)}
-        </pre>
-      </details>
+      {isCampaignPayload(approval.payload) ? (
+        <details
+          open={approval.status === "pending"}
+          className="mt-4 rounded-lg border border-slate-800 bg-slate-900/40"
+        >
+          <summary className="cursor-pointer px-4 py-2 text-sm text-slate-300">
+            Exactly what you are approving
+          </summary>
+          <div className="px-4 pb-4">
+            <CampaignPreview payload={approval.payload} />
+          </div>
+        </details>
+      ) : (
+        <details className="mt-4 rounded-lg border border-slate-800 bg-slate-950">
+          <summary className="cursor-pointer px-4 py-2 text-sm text-slate-300">
+            Exactly what you are approving
+          </summary>
+          <pre className="max-h-80 overflow-auto px-4 pb-4 text-xs text-slate-300">
+            {JSON.stringify(approval.payload, null, 2)}
+          </pre>
+        </details>
+      )}
 
       {approval.status === "pending" &&
         (allowed ? (
