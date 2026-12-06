@@ -35,6 +35,23 @@ const styles: Record<string, string> = {
   bounced: "bg-red-500/10 text-red-300",
   complained: "bg-red-500/10 text-red-300",
   active: "bg-blue-500/10 text-blue-300",
+  paused: "bg-amber-500/10 text-amber-300",
+  contacted: "bg-blue-500/10 text-blue-300",
+  replied: "bg-emerald-500/10 text-emerald-300",
+  opted_out: "bg-slate-500/10 text-slate-400",
+  excluded: "bg-slate-500/10 text-slate-400",
+  lost: "bg-slate-500/10 text-slate-400",
+  interested: "bg-emerald-500/10 text-emerald-300",
+  not_now: "bg-slate-500/10 text-slate-300",
+  wrong_person: "bg-slate-500/10 text-slate-300",
+  not_interested: "bg-slate-500/10 text-slate-400",
+  unsubscribe: "bg-red-500/10 text-red-300",
+  auto_reply: "bg-slate-500/10 text-slate-400",
+  needs_review: "bg-amber-500/10 text-amber-300",
+  reply: "bg-blue-500/10 text-blue-300",
+  bounce: "bg-red-500/10 text-red-300",
+  complaint: "bg-red-500/10 text-red-300",
+  delivered: "bg-slate-500/10 text-slate-300",
 };
 
 export default function StatusBadge({ status }: { status: string }) {

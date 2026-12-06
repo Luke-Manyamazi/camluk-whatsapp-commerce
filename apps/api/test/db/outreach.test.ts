@@ -19,6 +19,7 @@ import {
   createOutreachSettingsRouter,
   createUnsubscribeRouter,
 } from "../../src/routes/outreach.js";
+import { createCampaignsRouter, createRepliesRouter } from "../../src/routes/campaigns.js";
 import {
   createMigratedDatabase,
   dropDatabase,
@@ -225,6 +226,14 @@ before(async () => {
       authenticate: fakeAuth as never,
       serverStatus: () => ({ globallyEnabled: true, n8nReady: true, from: "x" }),
     }),
+  );
+  app.use(
+    "/api/engine/campaigns",
+    createCampaignsRouter({ getDb: () => pool, authenticate: fakeAuth as never }),
+  );
+  app.use(
+    "/api/engine/replies",
+    createRepliesRouter({ getDb: () => pool, authenticate: fakeAuth as never }),
   );
   server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
@@ -587,4 +596,145 @@ test("an email-only customer is allowed; a customer with neither phone nor email
   await assert.rejects(
     pool.query(`insert into public.customers (business_id, name) values ($1, 'Nobody')`, [A]),
   );
+});
+
+test("reporting: funnel, pause/resume, reply inbox and human review", async () => {
+  await setSettings({ enabled: true, testMode: false });
+  const { campaignId } = await approvedCampaign("report", 3);
+  const api = (user: string, method: string, path: string, body?: unknown) =>
+    fetch(`${base}/api/engine${path}`, {
+      method,
+      headers: { "content-type": "application/json", "x-test-user": user },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }).then(async (r) => ({ status: r.status, body: (await r.json()) as Record<string, any> }));
+
+  // Pausing stops sending at once; members cannot pause.
+  assert.equal((await api(MEMBER, "POST", `/campaigns/${campaignId}/pause`)).status, 403);
+  assert.deepEqual((await api(ADMIN, "POST", `/campaigns/${campaignId}/pause`)).body, {
+    status: "paused",
+  });
+  assert.equal(await dispatchOutreach(pool, sender(TUESDAY_10H)), 0);
+  assert.equal((await api(ADMIN, "POST", `/campaigns/${campaignId}/pause`)).status, 409);
+  assert.equal((await api(ADMIN, "POST", `/campaigns/${campaignId}/explode`)).status, 404);
+  assert.deepEqual((await api(ADMIN, "POST", `/campaigns/${campaignId}/resume`)).body, {
+    status: "active",
+  });
+  assert.equal(await dispatchOutreach(pool, sender(TUESDAY_10H)), 3);
+  for (const [i, row] of (await messages(campaignId)).entries())
+    await completeSend(row, `re_rep_${i}`);
+  const [first, second, third] = await messages(campaignId);
+
+  // One unclear reply (no model available here: a person must decide), one bounce.
+  interestedClassifier = { classify: async () => "needs_review" };
+  await signedPost("/api/integrations/n8n/events", {
+    businessId: A,
+    events: [
+      {
+        id: "<rep-1>",
+        type: "reply",
+        from: first.to_email,
+        subject: "Re: hi",
+        text: "Who is this?",
+      },
+      {
+        id: "<rep-2>",
+        type: "reply",
+        from: second.to_email,
+        subject: "Re: hi",
+        text: "Hmm, maybe.",
+      },
+      { id: "rep-bounce", type: "bounce", providerMessageId: "re_rep_2" },
+    ],
+  });
+  interestedClassifier = { classify: async () => "interested" };
+
+  const funnel = (await api(MEMBER, "GET", `/campaigns/${campaignId}`)).body;
+  assert.deepEqual(
+    {
+      recipients: funnel.campaign.recipients,
+      sent: funnel.campaign.sent,
+      replied: funnel.campaign.replied,
+      interested: funnel.campaign.interested,
+      bounced: funnel.campaign.bounced,
+      scheduled: funnel.campaign.scheduled,
+    },
+    { recipients: 3, sent: 2, replied: 2, interested: 0, bounced: 1, scheduled: 0 },
+  );
+  assert.equal(funnel.messages.length, 3);
+  assert.equal(funnel.events.length, 3);
+  const list = (await api(MEMBER, "GET", "/campaigns")).body.campaigns as Array<{ id: string }>;
+  assert.ok(list.some((c) => c.id === campaignId));
+
+  // The inbox shows the two open replies; a person marks one interested (a lead, once)
+  // and the other as an opt-out (suppressed).
+  const inbox = (await api(MEMBER, "GET", "/replies")).body.replies as Array<Record<string, any>>;
+  const mine = inbox.filter((r) => r.campaign_id === campaignId);
+  assert.equal(mine.length, 2);
+  const byFrom = Object.fromEntries(mine.map((r) => [r.from_email, r]));
+  const leadsBefore = (
+    await pool.query("select count(*)::int as n from public.leads where business_id = $1", [A])
+  ).rows[0].n;
+  const reviewed = await api(MEMBER, "PATCH", `/replies/${byFrom[first.to_email].id}`, {
+    classification: "interested",
+    handled: true,
+  });
+  assert.equal(reviewed.status, 200);
+  assert.deepEqual(reviewed.body.reply.classified_by, "user");
+  await api(MEMBER, "PATCH", `/replies/${byFrom[first.to_email].id}`, {
+    classification: "not_now",
+  });
+  await api(MEMBER, "PATCH", `/replies/${byFrom[first.to_email].id}`, {
+    classification: "interested",
+  });
+  const leadsAfter = (
+    await pool.query("select count(*)::int as n from public.leads where business_id = $1", [A])
+  ).rows[0].n;
+  assert.equal(leadsAfter, leadsBefore + 1, "promoted once");
+
+  await api(MEMBER, "PATCH", `/replies/${byFrom[second.to_email].id}`, {
+    classification: "unsubscribe",
+    handled: true,
+  });
+  const suppressed = await pool.query(
+    "select reason from public.suppression_entries where business_id = $1 and value_normalized = $2",
+    [A, second.to_email],
+  );
+  assert.deepEqual(suppressed.rows, [{ reason: "opt_out" }]);
+  const stage = await pool.query("select stage from public.campaign_prospects where id = $1", [
+    second.campaign_prospect_id,
+  ]);
+  assert.equal(stage.rows[0].stage, "opted_out");
+
+  const open = (await api(MEMBER, "GET", "/replies")).body.replies as Array<Record<string, any>>;
+  assert.ok(!open.some((r) => r.campaign_id === campaignId), "both handled");
+  assert.equal(
+    (await api(MEMBER, "PATCH", `/replies/${byFrom[second.to_email].id}`, {})).status,
+    400,
+  );
+  assert.equal(
+    (
+      await api(MEMBER, "PATCH", `/replies/${byFrom[second.to_email].id}`, {
+        classification: "auto_reply",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(third.status, "sent", "read before the bounce arrived");
+});
+
+test("reporting is scoped to the signed-in business", async () => {
+  const other = await pool.query<{ id: string }>(
+    `insert into public.prospect_campaigns (business_id, name, summary, daily_send_limit, total_send_limit)
+     values ($1, 'B campaign', 'Other business', 1, 1) returning id`,
+    [B],
+  );
+  const response = await fetch(`${base}/api/engine/campaigns/${other.rows[0].id}`, {
+    headers: { "x-test-user": OWNER },
+  });
+  assert.equal(response.status, 404);
+  const pause = await fetch(`${base}/api/engine/campaigns/${other.rows[0].id}/pause`, {
+    method: "POST",
+    headers: { "x-test-user": OWNER },
+  });
+  assert.equal(pause.status, 409);
 });
