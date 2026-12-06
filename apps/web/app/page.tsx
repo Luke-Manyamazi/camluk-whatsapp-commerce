@@ -403,7 +403,7 @@ function Hero() {
         >
           {[
             "No login needed for the demo",
-            "Built for Zimbabwe & South Africa",
+            "Setup and onboarding included",
             "Light and dark mode",
           ].map((item) => (
             <li key={item} className="flex items-center gap-1.5">
@@ -832,10 +832,6 @@ const FAQS = [
     "Public business listings and each company's own website. The engine respects robots.txt, keeps evidence for what it finds, and only uses business contact details.",
   ],
   [
-    "Which countries do you support?",
-    "We work with businesses across Zimbabwe and South Africa, and the wider Southern African region.",
-  ],
-  [
     "Can I try it before talking to sales?",
     "Yes. The live demo runs the real product on sample data, with no account or credit card needed.",
   ],
@@ -845,7 +841,7 @@ const FAQS = [
   ],
   [
     "Who makes EzGro BusinessOS?",
-    "EzGro BusinessOS is a product of Camluk Technologies, a technology company serving businesses across Zimbabwe and South Africa.",
+    "EzGro BusinessOS is a product of Camluk Technologies.",
   ],
 ];
 
@@ -943,7 +939,7 @@ function Footer() {
         <div>
           <Logo />
           <p className="mt-3 max-w-xs text-sm text-fg-muted">
-            WhatsApp sales, CRM and AI growth for businesses in Zimbabwe and South Africa.
+            WhatsApp sales, CRM and AI growth for growing businesses.
           </p>
           <p className="mt-2 text-xs font-semibold text-fg-subtle">
             A product of Camluk Technologies
