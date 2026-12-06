@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { describeOutcome, objectiveFunnel } from "./growth/outcome.js";
 import { type Queryable, withTransaction } from "./db.js";
 import { recordAudit, recordTaskEvent } from "./governance/audit.js";
 import type { ApprovalRequest } from "./governance/approvals.js";
@@ -193,11 +194,14 @@ export async function refreshObjectiveStatus(
         where business_id = $1 and objective_id = $2 and status = 'pending' limit 1`,
       [businessId, objectiveId],
     );
+    const proposed = Boolean(pending.rowCount);
+    const summary = describeOutcome(await objectiveFunnel(db, businessId, objectiveId), proposed);
     await setObjectiveStatus(
       db,
       businessId,
       objectiveId,
-      pending.rowCount ? "awaiting_approval" : "completed",
+      proposed ? "awaiting_approval" : "completed",
+      { summary },
     );
   }
 }

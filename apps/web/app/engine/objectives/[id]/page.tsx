@@ -133,6 +133,11 @@ export default function ObjectivePage({ params }: { params: Promise<{ id: string
                     {detail.data.objective.completed_at &&
                       ` · Finished ${formatDateTime(detail.data.objective.completed_at)}`}
                   </p>
+                  {detail.data.objective.result_summary && (
+                    <p className="mt-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-sm leading-6 text-slate-300">
+                      {detail.data.objective.result_summary}
+                    </p>
+                  )}
                   {detail.data.objective.error && (
                     <p className="mt-3 text-sm text-red-300">{detail.data.objective.error}</p>
                   )}

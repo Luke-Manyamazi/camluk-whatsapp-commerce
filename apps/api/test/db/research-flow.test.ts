@@ -254,9 +254,81 @@ test("an objective discovers, deduplicates, researches with evidence and then pr
   assert.equal(recipients[0].service, "AI & Automation");
   assert.match(String(recipients[0].body), /WhatsApp/);
 
-  const status = await pool.query("select status from public.objectives where id = $1", [
-    objective.id,
-  ]);
+  const status = await pool.query<{ status: string; result_summary: string }>(
+    "select status, result_summary from public.objectives where id = $1",
+    [objective.id],
+  );
   assert.equal(status.rows[0].status, "awaiting_approval");
+  assert.equal(
+    status.rows[0].result_summary,
+    "Found 3 businesses, researched 1, qualified 1, matched 1, pitched 1. A campaign is waiting for your approval.",
+  );
   await fetcher.close();
+});
+
+test("a run that finds nothing says why instead of silently succeeding", async () => {
+  const queries: Array<{ query: string; regionCode?: string }> = [];
+  const registry = testToolRegistry(pool, {
+    discovery: {
+      name: "fixture",
+      async search(query) {
+        queries.push({ query: query.query, regionCode: query.regionCode });
+        return [];
+      },
+    },
+  });
+  const { objective } = await createObjective(pool, {
+    businessId: BUSINESS,
+    userId: OWNER,
+    text: "Find a business in South Arica that may need Camluk's AI Automations services",
+  });
+  await new EngineWorker({
+    db: pool,
+    provider: new DemoModelProvider(),
+    registry,
+    log: () => undefined,
+  }).runUntilIdle();
+
+  // A directory-style query aimed at South Africa, not the raw sentence.
+  assert.deepEqual(queries, [{ query: "logistics companies in South Africa", regionCode: "ZA" }]);
+  const { rows } = await pool.query<{ status: string; result_summary: string }>(
+    "select status, result_summary from public.objectives where id = $1",
+    [objective.id],
+  );
+  assert.equal(rows[0].status, "completed");
+  assert.match(rows[0].result_summary, /^Found 0 businesses/);
+  assert.match(
+    rows[0].result_summary,
+    /No campaign to approve\. The business search returned no businesses/,
+  );
+});
+
+test("a failing business search is reported in the outcome", async () => {
+  const registry = testToolRegistry(pool, {
+    discovery: {
+      name: "fixture",
+      async search() {
+        throw new Error("Google Places search failed (403): Places API (New) has not been used");
+      },
+    },
+  });
+  const { objective } = await createObjective(pool, {
+    businessId: BUSINESS,
+    userId: OWNER,
+    text: "Find logistics companies in Harare that could use WhatsApp ordering",
+  });
+  await new EngineWorker({
+    db: pool,
+    provider: new DemoModelProvider(),
+    registry,
+    log: () => undefined,
+  }).runUntilIdle();
+  const { rows } = await pool.query<{ result_summary: string }>(
+    "select result_summary from public.objectives where id = $1",
+    [objective.id],
+  );
+  assert.match(
+    rows[0].result_summary,
+    /The business search failed: Google Places search failed \(403\)/,
+  );
 });
