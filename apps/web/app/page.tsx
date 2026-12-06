@@ -104,10 +104,10 @@ function Nav() {
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
           <Link
-            href="/login"
+            href={signedIn ? "/dashboard" : "/login"}
             className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-fg-muted transition hover:text-fg sm:block"
           >
-            Sign in
+            {signedIn ? "Open dashboard" : "Sign in"}
           </Link>
           <ButtonLink href="/demo" size="sm" className="h-9 px-4">
             Live demo <ArrowRight className="size-4" />
