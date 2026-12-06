@@ -1,10 +1,16 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import BusinessHeader from "@/components/admin/business-header";
+import {
+  ChangeRequestsPanel,
+  HistoryPanel,
+  TemplatesPanel,
+  automationKey,
+} from "@/components/admin/automation-panels";
 import { errorMessage } from "@/lib/query";
 
 type Rule = {
@@ -45,7 +51,11 @@ export default function BusinessConfigurationPage() {
   });
   const rules = query.data?.rules ?? [];
   const channels = query.data?.channels ?? [];
-  const load = () => query.refetch();
+  const queryClient = useQueryClient();
+  const load = async () => {
+    await query.refetch();
+    void queryClient.invalidateQueries({ queryKey: automationKey(id) });
+  };
   const [rule, setRule] = useState({
     name: "",
     description: "",
@@ -229,6 +239,17 @@ export default function BusinessConfigurationPage() {
           <div className="py-12 text-center text-sm text-fg-subtle">Loading configuration...</div>
         ) : (
           <>
+            <ChangeRequestsPanel businessId={id} />
+            <TemplatesPanel
+              businessId={id}
+              onApplied={(count) => {
+                setError("");
+                setMessage(
+                  `${count} automation rule${count === 1 ? "" : "s"} added from templates.`,
+                );
+                void load();
+              }}
+            />
             <section className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
@@ -375,6 +396,7 @@ export default function BusinessConfigurationPage() {
               </form>
             </section>
 
+            <HistoryPanel businessId={id} />
             <section className="rounded-2xl border border-line bg-surface shadow-[var(--shadow-card)] p-6">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>

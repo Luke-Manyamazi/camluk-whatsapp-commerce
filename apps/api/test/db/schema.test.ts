@@ -180,3 +180,50 @@ test("migration folder is the single source of truth", () => {
   assert.ok(migrationFiles().length > 0);
   assert.match(migrationsDir, /supabase[/\\]migrations$/);
 });
+
+describe("automation governance tables", () => {
+  test("change log and change requests enforce their checks and stay API-only", async () => {
+    const client = db;
+    {
+      const { rows } = await client.query(
+        `insert into public.businesses (name, slug) values ('Gov', 'gov-test') returning id`,
+      );
+      const business = rows[0].id as string;
+      await client.query(
+        `insert into public.automation_rule_changes (business_id, rule_name, action, actor_kind)
+         values ($1, 'Pricing', 'reply_edited', 'business')`,
+        [business],
+      );
+      await assert.rejects(
+        client.query(
+          `insert into public.automation_rule_changes (business_id, rule_name, action, actor_kind)
+           values ($1, 'Pricing', 'hacked', 'business')`,
+          [business],
+        ),
+      );
+      const request = await client.query(
+        `insert into public.automation_change_requests (business_id, message)
+         values ($1, 'Please add a delivery reply') returning status`,
+        [business],
+      );
+      assert.equal(request.rows[0].status, "open");
+      await assert.rejects(
+        client.query(
+          `insert into public.automation_change_requests (business_id, message) values ($1, '   ')`,
+          [business],
+        ),
+      );
+      const grants = await client.query(
+        `select count(*)::int as n from information_schema.role_table_grants
+          where table_name in ('automation_rule_changes', 'automation_change_requests')
+            and grantee in ('anon', 'authenticated')`,
+      );
+      assert.equal(grants.rows[0].n, 0);
+      const rls = await client.query(
+        `select bool_and(relrowsecurity) as on from pg_class
+          where relname in ('automation_rule_changes', 'automation_change_requests')`,
+      );
+      assert.equal(rls.rows[0].on, true);
+    }
+  });
+});

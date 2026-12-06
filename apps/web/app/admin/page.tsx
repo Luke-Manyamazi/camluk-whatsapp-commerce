@@ -20,6 +20,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { errorMessage } from "@/lib/query";
 import BusinessTable from "@/components/admin/business-table";
+import { PendingRequestsCard } from "@/components/admin/automation-panels";
 import { TenantAvatar } from "@/components/admin/tenant-avatar";
 import type { TenantSummary } from "@/components/admin/tenant";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -250,6 +251,8 @@ export default function PlatformOverviewPage() {
           </ul>
         </Card>
       </div>
+
+      <PendingRequestsCard />
 
       <Card>
         <CardHeader

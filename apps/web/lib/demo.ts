@@ -535,6 +535,116 @@ const store = {
 };
 
 // ---------------------------------------------------------------------------
+// Automation governance sample data (change requests, change history, templates)
+
+const DEMO_TENANT_ID = "b0000001-0000-4000-8000-000000000001";
+type DemoRequest = Record<string, unknown> & { id: string; status: string; business_id: string };
+const governance: { requests: DemoRequest[]; history: Record<string, unknown>[] } = {
+  requests: [
+    {
+      id: "cr-1",
+      business_id: DEMO_TENANT_ID,
+      business_name: "Savanna Home & Hardware",
+      rule_id: null,
+      requester_email: "owner@savanna.co.zw",
+      message:
+        "When customers ask about delivery to Chitungwiza, tell them it's $10 and takes 2 days.",
+      status: "open",
+      resolution_note: null,
+      resolved_at: null,
+      created_at: days(0.2),
+      updated_at: days(0.2),
+    },
+    {
+      id: "cr-2",
+      business_id: DEMO_TENANT_ID,
+      business_name: "Savanna Home & Hardware",
+      rule_id: "r2",
+      requester_email: "manager@savanna.co.zw",
+      message: "We now open on Sundays 9:00–13:00, please update the hours reply.",
+      status: "done",
+      resolution_note: "Updated. Sunday hours are now in the reply.",
+      resolved_at: days(3),
+      created_at: days(4),
+      updated_at: days(3),
+    },
+  ],
+  history: [
+    {
+      id: "h-1",
+      rule_id: "r2",
+      rule_name: "Opening hours",
+      action: "updated",
+      actor_email: "support@camluk.co.zw",
+      actor_kind: "platform",
+      before: { response_text: "We're open Mon–Fri 7:30–17:00." },
+      after: { response_text: "We're open Mon–Fri 7:30–17:00 and Sat 8:00–13:00." },
+      created_at: days(3),
+    },
+    {
+      id: "h-2",
+      rule_id: "r1",
+      rule_name: "Price list",
+      action: "reply_edited",
+      actor_email: "owner@savanna.co.zw",
+      actor_kind: "business",
+      before: { response_text: "Here's our price list." },
+      after: {
+        response_text:
+          "Here's our latest price list 📄 Reply with the items and quantities you need and we'll send a quote.",
+      },
+      created_at: days(6),
+    },
+    {
+      id: "h-3",
+      rule_id: "r3",
+      rule_name: "Talk to a person",
+      action: "template_applied",
+      actor_email: "support@camluk.co.zw",
+      actor_kind: "platform",
+      before: null,
+      after: null,
+      created_at: days(20),
+    },
+  ],
+};
+
+const demoTemplates = [
+  [
+    "delivery",
+    "Delivery enquiry",
+    "Customer asks about delivery areas, times or fees.",
+    "send_reply",
+    true,
+    "Yes, Savanna Home & Hardware can arrange delivery. Send us your area and what you'd like delivered, and we'll confirm the fee and time.",
+  ],
+  [
+    "stock",
+    "Stock availability",
+    "Customer asks whether an item is in stock.",
+    "create_lead",
+    true,
+    "Let us check for you! Send the item name (and a photo if you have one) and we'll confirm availability.",
+  ],
+  [
+    "payment",
+    "Payment methods",
+    "Customer asks how they can pay.",
+    "send_reply",
+    true,
+    "Savanna Home & Hardware accepts several payment methods. Tell us what you're buying and we'll share the payment details.",
+  ],
+  [
+    "booking",
+    "Booking or appointment",
+    "Customer wants to book a visit or appointment.",
+    "create_lead",
+    false,
+    "We'd love to book you in! Please share your preferred date and time.",
+  ],
+] as const;
+
+// ---------------------------------------------------------------------------
 // Request handling
 
 function paginate<T>(items: T[], params: URLSearchParams) {
@@ -701,6 +811,13 @@ const ok = <T>(value: T) => value;
 /** Answers an API call from the demo store. */
 export async function demoFetch(path: string, options: RequestInit = {}): Promise<unknown> {
   await new Promise((resolve) => setTimeout(resolve, 120 + Math.random() * 180));
+  // Return a copy, like a real network response: handing back the in-memory store itself
+  // would let React Query see a mutated object as unchanged and skip re-rendering.
+  const result = route(path, options);
+  return result === undefined ? result : structuredClone(result);
+}
+
+function route(path: string, options: RequestInit): unknown {
   const url = new URL(path, "https://demo.local");
   const method = (options.method ?? "GET").toUpperCase();
   const body = typeof options.body === "string" && options.body ? JSON.parse(options.body) : {};
@@ -839,6 +956,45 @@ export async function demoFetch(path: string, options: RequestInit = {}): Promis
     return { settings: store.settings };
   }
   if (p === "/api/automation/rules") return { rules: store.rules };
+  const replyEdit = p.match(/^\/api\/automation\/rules\/([^/]+)\/reply$/);
+  if (replyEdit && method === "PATCH") {
+    const rule = store.rules.find((r) => r.id === replyEdit[1]);
+    if (!rule) return ok({ rule: null });
+    const before = { ...rule };
+    rule.response_text = String(body.responseText ?? "").trim();
+    governance.history.unshift({
+      id: `h-${Date.now()}`,
+      rule_id: rule.id,
+      rule_name: rule.name,
+      action: "reply_edited",
+      actor_email: "owner@savanna.co.zw",
+      actor_kind: "business",
+      before: { response_text: before.response_text },
+      after: { response_text: rule.response_text },
+      created_at: new Date().toISOString(),
+    });
+    return { rule };
+  }
+  if (p === "/api/automation/requests") {
+    if (method === "POST") {
+      const request = {
+        id: `cr-${Date.now()}`,
+        business_id: DEMO_TENANT_ID,
+        business_name: "Savanna Home & Hardware",
+        rule_id: (body.ruleId as string | null) ?? null,
+        requester_email: "owner@savanna.co.zw",
+        message: String(body.message ?? "").trim(),
+        status: "open",
+        resolution_note: null,
+        resolved_at: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      governance.requests.unshift(request);
+      return { request };
+    }
+    return { requests: governance.requests };
+  }
 
   // AI engine
   if (p === "/api/engine/objectives") {
@@ -1102,6 +1258,10 @@ function platformFetch(p: string, method: string, body: Record<string, unknown>)
     }
     return { businesses: platform.businesses };
   }
+  if (p === "/api/platform/automation-requests")
+    return {
+      requests: governance.requests.filter((r) => ["open", "in_progress"].includes(r.status)),
+    };
   if (seg[1] === "onboarding" && seg[2]) {
     const b = platform.businesses.find((x) => x.id === seg[2]) ?? platform.businesses[0];
     const done = b.status === "active";
@@ -1134,6 +1294,71 @@ function platformFetch(p: string, method: string, body: Record<string, unknown>)
   }
   if (seg[1] === "businesses" && seg[2]) {
     const b = platform.businesses.find((x) => x.id === seg[2]) ?? platform.businesses[0];
+    if (seg[3] === "automation" && seg[4] === "history") return { changes: governance.history };
+    if (seg[3] === "automation" && seg[4] === "requests") {
+      if (method === "PATCH" && seg[5]) {
+        const request = governance.requests.find((r) => r.id === seg[5]);
+        if (request)
+          Object.assign(request, {
+            status: body.status,
+            resolution_note: (body.resolutionNote as string) || null,
+            resolved_at: ["done", "declined"].includes(String(body.status))
+              ? new Date().toISOString()
+              : null,
+          });
+        return { request };
+      }
+      return { requests: governance.requests.filter((r) => r.business_id === b.id) };
+    }
+    if (seg[3] === "automation" && seg[4] === "templates") {
+      const names = new Set(store.rules.map((r) => r.name.toLowerCase()));
+      if (method === "POST") {
+        const keys = (body.keys as string[]) ?? [];
+        const rules = demoTemplates
+          .filter(([key, name]) => keys.includes(key) && !names.has(name.toLowerCase()))
+          .map(([key, name, description, actionType, , reply]) => ({
+            id: `r-${key}`,
+            name,
+            description,
+            enabled: true,
+            priority: 40,
+            match_type: "any",
+            keywords: [key],
+            response_text: reply,
+            action_type: actionType,
+          }));
+        store.rules.push(...rules);
+        for (const rule of rules)
+          governance.history.unshift({
+            id: `h-${rule.id}`,
+            rule_id: rule.id,
+            rule_name: rule.name,
+            action: "template_applied",
+            actor_email: "you@camluk.co.zw",
+            actor_kind: "platform",
+            before: null,
+            after: null,
+            created_at: new Date().toISOString(),
+          });
+        return { rules, skipped: keys.length - rules.length };
+      }
+      return {
+        industry: b.industry ?? null,
+        templates: demoTemplates.map(
+          ([key, name, description, actionType, recommended, reply]) => ({
+            key,
+            name,
+            description,
+            keywords: [key, `${key}s`],
+            actionType,
+            priority: 40,
+            responseText: reply,
+            recommended,
+            added: names.has(name.toLowerCase()),
+          }),
+        ),
+      };
+    }
     if (seg[3] === "automation")
       return { rules: store.rules.map((r) => ({ ...r, action_config: {} })) };
     if (seg[3] === "whatsapp")

@@ -5,6 +5,7 @@ import type { AuthenticatedRequest } from "./auth.js";
 export interface PlatformAdminRequest extends AuthenticatedRequest {
   platformRole?: "super_admin" | "support_admin";
   platformUserId?: string;
+  platformUserEmail?: string | null;
 }
 
 function getBearerToken(req: AuthenticatedRequest): string | null {
@@ -62,6 +63,7 @@ export async function requirePlatformAdmin(
     }
 
     req.platformUserId = user.id;
+    req.platformUserEmail = user.email ?? null;
     req.platformRole = admin.role as "super_admin" | "support_admin";
     next();
   } catch (error) {

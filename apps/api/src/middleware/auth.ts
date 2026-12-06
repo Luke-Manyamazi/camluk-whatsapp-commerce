@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase.js";
 export type BusinessRole = "owner" | "admin" | "member";
 export interface AuthContext {
   userId: string;
+  email?: string | null;
   businessId: string;
   role: BusinessRole;
 }
@@ -122,7 +123,12 @@ export async function requireAuth(
       res.status(403).json({ error: "Forbidden", message: "The user's business role is invalid." });
       return;
     }
-    req.auth = { userId: user.id, businessId: membership.business_id, role };
+    req.auth = {
+      userId: user.id,
+      email: user.email ?? null,
+      businessId: membership.business_id,
+      role,
+    };
     next();
   } catch (error) {
     console.error("Authentication middleware failed:", error);
