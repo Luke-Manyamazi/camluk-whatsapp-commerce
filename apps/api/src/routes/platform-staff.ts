@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase.js";
 import { requirePlatformAdmin, type PlatformAdminRequest } from "../middleware/platform-admin.js";
 import { isStaffEmail, normaliseEmail, staffEmailDomains } from "../lib/staff-email.js";
+import { findUserByEmail, inviteRedirect } from "../lib/auth-users.js";
 
 // Camluk staff (platform admins): your own profile, and staff management for super admins.
 // Routes carry requirePlatformAdmin individually so this router can sit in front of the main
@@ -19,16 +20,6 @@ function requireSuperAdmin(req: PlatformAdminRequest, res: Response, next: NextF
     return;
   }
   next();
-}
-
-/** Where invited staff set their password: the staff variant of the reset page. */
-function staffInviteRedirect(origin: string | undefined): string | undefined {
-  const allowed = (process.env.CORS_ORIGINS || "http://localhost:3000")
-    .split(",")
-    .map((value) => value.trim().replace(/\/+$/, ""))
-    .filter(Boolean);
-  const base = origin && allowed.includes(origin) ? origin : allowed[0];
-  return base ? `${base}/reset-password?portal=staff` : undefined;
 }
 
 const displayName = (user: User | null | undefined) =>
@@ -77,17 +68,6 @@ async function superAdminCount(): Promise<number> {
     .eq("role", "super_admin");
   if (error) throw error;
   return count ?? 0;
-}
-
-async function findUserByEmail(email: string): Promise<User | null> {
-  for (let page = 1; page <= 20; page++) {
-    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw error;
-    const match = data.users.find((user) => user.email?.toLowerCase() === email);
-    if (match) return match;
-    if (data.users.length < 200) return null;
-  }
-  return null;
 }
 
 // --- Your own profile ------------------------------------------------------------------
@@ -205,7 +185,7 @@ router.post(
       } else {
         const { data, error } = await supabase.auth.admin.inviteUserByEmail(email, {
           data: { display_name: name },
-          redirectTo: staffInviteRedirect(req.get("origin")),
+          redirectTo: inviteRedirect(req.get("origin"), "staff"),
         });
         if (error || !data.user)
           return res
@@ -290,7 +270,7 @@ router.post(
         });
       const { error } = await supabase.auth.admin.inviteUserByEmail(user.email, {
         data: user.user_metadata,
-        redirectTo: staffInviteRedirect(req.get("origin")),
+        redirectTo: inviteRedirect(req.get("origin"), "staff"),
       });
       if (error) return res.status(400).json({ message: error.message });
       await audit(req, "platform.staff_invite_resent", userId, { email: user.email });
