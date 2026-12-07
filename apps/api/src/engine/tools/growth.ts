@@ -257,7 +257,10 @@ export const pitchesDraft: ToolHandler<z.infer<typeof pitchInput>, unknown> = {
         [context.businessId, input.prospectId, input.contactId],
       );
       if (!contact.rowCount)
-        throw new EngineError("Contact not found for this prospect.", "invalid");
+        throw new EngineError(
+          "contactId must be one of this prospect's contacts that has an email address (pitches are sent by email). Leave contactId out to use the prospect's best email.",
+          "invalid",
+        );
     }
     const problems = checkPitch(input.subject, input.body);
     if (problems.length) {
@@ -301,7 +304,9 @@ export const pitchesDraft: ToolHandler<z.infer<typeof pitchInput>, unknown> = {
 const campaignInput = z
   .object({
     name: z.string().trim().min(3).max(150),
-    summary: z.string().trim().min(10).max(1500),
+    // Long summaries are shortened rather than refused: a refusal at the end of a run can
+    // leave no budget to try again.
+    summary: z.string().trim().min(10).max(6000),
     dailySendLimit: z.number().int().min(1).max(50).optional(),
   })
   .strict();
@@ -323,7 +328,7 @@ export const campaignPropose: ToolHandler<z.infer<typeof campaignInput>, unknown
       taskId: context.taskId,
       agentKey: context.agentKey,
       name: input.name,
-      summary: input.summary,
+      summary: input.summary.length > 1500 ? `${input.summary.slice(0, 1499)}…` : input.summary,
       dailySendLimit: input.dailySendLimit ?? 20,
     });
     if (!proposed) {
