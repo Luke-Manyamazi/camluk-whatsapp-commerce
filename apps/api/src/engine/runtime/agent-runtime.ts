@@ -30,7 +30,7 @@ export interface AgentRunResult {
   steps: number;
 }
 
-const MAX_RESULT_CHARS = 8000;
+const MAX_RESULT_CHARS = 20000;
 
 /** Tools the model may see: granted, enabled, not denied, and with a shipped handler. */
 export function exposedTools(agent: EffectiveAgent, registry: ToolRegistry): EffectiveTool[] {
@@ -151,7 +151,10 @@ async function executeToolCall(
     return {
       type: "tool_result",
       toolUseId: call.id,
-      content: text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}…` : text,
+      content:
+        text.length > MAX_RESULT_CHARS
+          ? `${text.slice(0, MAX_RESULT_CHARS)}… [cut off: ${text.length - MAX_RESULT_CHARS} more characters not shown]`
+          : text,
       isError,
     };
   };

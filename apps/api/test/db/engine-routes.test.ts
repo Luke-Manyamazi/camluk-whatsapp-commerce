@@ -461,3 +461,19 @@ describe("managing objectives: duplicates, stop, retry, start over, delete", () 
     assert.equal(again.status, 201);
   });
 });
+
+test("start over with the same wording keeps the businesses already found", async () => {
+  const created = await call(users.memberA, "POST", "/api/engine/objectives", {
+    text: "Find auto parts shops in Pretoria that take orders on WhatsApp.",
+  });
+  const oldId = created.body.objective.id;
+  const { prospectId } = await seedResearchedProspect(pool, A, oldId, "Carry Over Spares");
+  await call(users.memberA, "POST", `/api/engine/objectives/${oldId}/cancel`);
+  const restarted = await call(users.memberA, "POST", `/api/engine/objectives/${oldId}/restart`);
+  assert.equal(restarted.status, 200);
+  const { rows } = await pool.query(
+    "select 1 from public.objective_prospects where objective_id = $1 and prospect_company_id = $2",
+    [restarted.body.objective.id, prospectId],
+  );
+  assert.equal(rows.length, 1);
+});

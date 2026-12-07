@@ -224,10 +224,24 @@ export async function restartObjective(
       [input.businessId, input.userId, text, JSON.stringify(objective.plan)],
     );
     const fresh = rows[0];
+    // Starting over with the same wording keeps the businesses already found, so their
+    // research is reused (only candidates are researched again) and they get re-scored.
+    let carriedProspects = 0;
+    if (text === objective.text) {
+      const carried = await client.query(
+        `insert into public.objective_prospects (business_id, objective_id, prospect_company_id)
+         select business_id, $3, prospect_company_id from public.objective_prospects
+          where business_id = $1 and objective_id = $2
+         on conflict do nothing`,
+        [input.businessId, objective.id, fresh.id],
+      );
+      carriedProspects = carried.rowCount ?? 0;
+    }
     await insertPlanTasks(client, fresh, objective.plan);
     await audit(client, { ...input, objectiveId: fresh.id }, "objective.restarted", {
       previousObjectiveId: objective.id,
       edited: text !== objective.text,
+      carriedProspects,
       ...(text !== objective.text ? { previousText: objective.text } : {}),
     });
     return fresh;

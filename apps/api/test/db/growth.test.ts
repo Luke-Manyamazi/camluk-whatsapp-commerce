@@ -10,6 +10,7 @@ import {
   prospectsMatchOffer,
   prospectsScore,
 } from "../../src/engine/tools/growth.js";
+import { prospectsList } from "../../src/engine/tools/research.js";
 import type { ExecutionContext } from "../../src/engine/tools/types.js";
 import {
   createMigratedDatabase,
@@ -109,7 +110,7 @@ after(async () => {
   if (admin) await dropDatabase(admin, DB);
 });
 
-test("scores must cite this prospect's evidence; invented signals do not count", async () => {
+test("scores must cite this prospect's evidence; invented signals are refused with the valid names", async () => {
   const one = await seedResearchedProspect(pool, A, context.objectiveId, "Score One");
   const two = await seedResearchedProspect(pool, A, context.objectiveId, "Score Two");
   await rejects(
@@ -127,15 +128,48 @@ test("scores must cite this prospect's evidence; invented signals do not count",
     }),
     "invalid",
   );
+  await assert.rejects(
+    prospectsScore.run(context, {
+      prospectId: one.prospectId,
+      fit: { industry: "yes", size: "yes", region: "yes" },
+      needSignals: [
+        { signal: "made_up_signal", strength: "strong", evidenceId: one.evidenceId, note: "x" },
+      ],
+    }),
+    (error: unknown) =>
+      error instanceof EngineError &&
+      error.code === "invalid" &&
+      /made_up_signal/.test(error.message) &&
+      /orders_or_enquiries_via_whatsapp_or_phone/.test(error.message),
+  );
+  // Nothing was recorded for the refused call.
+  const { rows } = await pool.query(
+    "select count(*)::int as n from public.prospect_scores where prospect_company_id = $1",
+    [one.prospectId],
+  );
+  assert.equal(rows[0].n, 0);
   const result = (await prospectsScore.run(context, {
     prospectId: one.prospectId,
     fit: { industry: "yes", size: "yes", region: "yes" },
     needSignals: [
-      { signal: "made_up_signal", strength: "strong", evidenceId: one.evidenceId, note: "x" },
+      {
+        signal: "orders_or_enquiries_via_whatsapp_or_phone",
+        strength: "strong",
+        evidenceId: one.evidenceId,
+        note: "Orders on WhatsApp.",
+      },
     ],
-  })) as { score: number; status: string; ignoredSignals: string[] };
-  assert.deepEqual(result.ignoredSignals, ["made_up_signal"]);
-  assert.equal(result.status, "researched");
+  })) as { score: number; components: { need: number } };
+  assert.ok(result.components.need > 0);
+});
+
+test("prospects.list includes the ideal customer profile used for scoring", async () => {
+  const listed = (await prospectsList.run(context, {})) as {
+    prospects: unknown[];
+    idealCustomer: { needSignals: string[]; qualifyThreshold: number };
+  };
+  assert.ok(listed.idealCustomer.needSignals.includes("orders_or_enquiries_via_whatsapp_or_phone"));
+  assert.equal(typeof listed.idealCustomer.qualifyThreshold, "number");
 });
 
 test("offers must be the business's own active services", async () => {

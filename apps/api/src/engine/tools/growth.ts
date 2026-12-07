@@ -74,17 +74,29 @@ const scoreInput = z
 export const prospectsScore: ToolHandler<z.infer<typeof scoreInput>, unknown> = {
   key: "prospects.score",
   description:
-    "Rate a researched prospect against the ideal customer profile: industry/size/region fit, and need signals (only from the profile's list, each citing an evidenceId). The system calculates the score and qualifies or disqualifies.",
+    "Rate a researched prospect against the ideal customer profile: industry/size/region fit, and need signals, each citing an evidenceId. Need signal names must come from idealCustomer.needSignals in prospects.list; other names are refused. The system calculates the score and qualifies or disqualifies.",
   riskClass: "internal_write",
   input: scoreInput,
   async run(context, input) {
     const prospect = await ownProspect(context, input.prospectId);
+    const profile = await loadGrowthProfile(context.db, context.businessId);
+    // Unknown signal names used to be dropped silently, which scored need as 0. Refuse them
+    // and say which names count, so the model can correct its call.
+    const unknownSignals = input.needSignals
+      .map((signal) => signal.signal)
+      .filter((signal) => !profile.icp.needSignals.includes(signal));
+    if (unknownSignals.length) {
+      throw new EngineError(
+        `Unknown need signal(s): ${[...new Set(unknownSignals)].join(", ")}. ` +
+          `Use only these names: ${profile.icp.needSignals.join(", ")}. Leave out needs that none of them describe.`,
+        "invalid",
+      );
+    }
     await assertEvidence(
       context,
       input.prospectId,
       input.needSignals.map((signal) => signal.evidenceId),
     );
-    const profile = await loadGrowthProfile(context.db, context.businessId);
     const facts = await context.db.query<{
       emails: number;
       phones_only: number;
