@@ -142,12 +142,25 @@ router.get("/webhook", async (req: Request, res: Response) => {
 });
 router.post("/webhook", async (req: Request, res: Response) => {
   const appSecret = process.env.WHATSAPP_APP_SECRET?.trim();
-  if (process.env.NODE_ENV === "production" && !appSecret)
+  if (process.env.NODE_ENV === "production" && !appSecret) {
+    console.warn("WhatsApp webhook rejected: WHATSAPP_APP_SECRET is not set");
     return res.status(503).json({ message: "WhatsApp webhook security is not configured." });
-  if (appSecret && !verifyMetaSignature(req))
+  }
+  if (appSecret && !verifyMetaSignature(req)) {
+    console.warn("WhatsApp webhook rejected: invalid X-Hub-Signature-256");
     return res.status(401).json({ message: "Invalid webhook signature." });
+  }
   try {
     const parsed = parseWhatsAppWebhook(req.body);
+    console.info("WhatsApp webhook received", {
+      messages: parsed.messages.length,
+      statuses: parsed.statuses.length,
+      phoneNumberIds: [
+        ...new Set(
+          [...parsed.messages, ...parsed.statuses].map((item) => item.phoneNumberId ?? "none"),
+        ),
+      ],
+    });
     if (parsed.messages.length === 0 && parsed.statuses.length === 0) return res.sendStatus(200);
     for (const status of parsed.statuses) {
       const channel = await resolveWhatsAppChannelByPhoneNumberId(status.phoneNumberId);
