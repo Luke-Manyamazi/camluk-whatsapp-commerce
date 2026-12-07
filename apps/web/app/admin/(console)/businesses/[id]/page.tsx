@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
-import { motion } from "motion/react";
 import {
   Archive,
   ArrowUpRight,
@@ -14,7 +13,6 @@ import {
   PauseCircle,
   PlayCircle,
   Target,
-  UserPlus,
   Users,
   Wrench,
 } from "lucide-react";
@@ -23,6 +21,7 @@ import { errorMessage } from "@/lib/query";
 import BusinessHeader from "@/components/admin/business-header";
 import BusinessProfileCard from "@/components/admin/business-profile-card";
 import PurgeBusiness from "@/components/admin/purge-business";
+import BusinessMembers, { type BusinessMember } from "@/components/admin/business-members";
 import type { BusinessProfile } from "@/components/admin/profile-fields";
 import { formatDay } from "@/components/admin/tenant";
 import { Badge } from "@/components/ui/badge";
@@ -31,13 +30,6 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 
-type Member = {
-  id: string;
-  user_id: string;
-  role: string;
-  email: string | null;
-  created_at: string;
-};
 type Business = {
   id: string;
   name: string;
@@ -50,10 +42,8 @@ type Business = {
   conversations: number;
   services: number;
   whatsappChannels?: number;
-  members: Member[];
+  members: BusinessMember[];
 } & Partial<Record<keyof BusinessProfile, string | null>>;
-
-const ROLE_TONE = { owner: "brand", admin: "violet", member: "neutral" } as const;
 
 export default function BusinessAdminPage() {
   const { id } = useParams<{ id: string }>();
@@ -164,46 +154,12 @@ export default function BusinessAdminPage() {
 
           <div className="grid gap-4 lg:grid-cols-3">
             <Card className="lg:col-span-2">
-              <CardHeader
-                title="Team & access"
-                description={`${business.member_count} member${business.member_count === 1 ? "" : "s"} with access to this workspace`}
-                action={
-                  <Button variant="outline" size="sm" disabled title="Coming soon">
-                    <UserPlus className="size-3.5" /> Add member
-                  </Button>
-                }
+              <BusinessMembers
+                businessId={business.id}
+                members={business.members}
+                queryKey={queryKey}
+                archived={business.status === "archived"}
               />
-              <ul className="divide-y divide-line px-5 pb-2 pt-3">
-                {business.members.map((member, i) => (
-                  <motion.li
-                    key={member.id}
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.05 }}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3"
-                  >
-                    <span className="flex items-center gap-3">
-                      <span className="flex size-9 items-center justify-center rounded-full bg-brand-soft font-display text-sm font-bold text-brand-ink">
-                        {(member.email ?? member.user_id).slice(0, 1).toUpperCase()}
-                      </span>
-                      <span>
-                        <span className="block text-sm font-medium text-fg">
-                          {member.email || member.user_id}
-                        </span>
-                        <span className="block text-xs text-fg-subtle">
-                          Joined {formatDay(member.created_at)}
-                        </span>
-                      </span>
-                    </span>
-                    <Badge
-                      tone={ROLE_TONE[member.role as keyof typeof ROLE_TONE] ?? "neutral"}
-                      className="capitalize"
-                    >
-                      {member.role}
-                    </Badge>
-                  </motion.li>
-                ))}
-              </ul>
             </Card>
 
             <Card>

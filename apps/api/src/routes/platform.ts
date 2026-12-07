@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { supabase } from "../lib/supabase.js";
+import { inviteRedirect } from "../lib/auth-users.js";
+import { memberView } from "./platform-members.js";
 import { getEnginePool } from "../engine/db.js";
 import { PROFILE_COLUMNS, parseBusinessProfile } from "../lib/business-profile.js";
 import { requirePlatformAdmin, type PlatformAdminRequest } from "../middleware/platform-admin.js";
@@ -60,15 +62,6 @@ const PROFILE_PENDING =
   "The business profile is not available until the latest database migration is applied.";
 
 /** Where invite links send a new owner to choose a password: the requesting web app. */
-function inviteRedirect(origin: string | undefined): string | undefined {
-  const allowed = (process.env.CORS_ORIGINS || "http://localhost:3000")
-    .split(",")
-    .map((value) => value.trim().replace(/\/+$/, ""))
-    .filter(Boolean);
-  const base = origin && allowed.includes(origin) ? origin : allowed[0];
-  return base ? `${base}/reset-password` : undefined;
-}
-
 router.get("/me", (req: PlatformAdminRequest, res) => {
   res.json({ userId: req.platformUserId, role: req.platformRole });
 });
@@ -152,10 +145,17 @@ router.get("/businesses/:id", async (req, res) => {
     const members = await Promise.all(
       (memberships ?? []).map(async (member) => {
         const { data: userData } = await supabase.auth.admin.getUserById(member.user_id);
-        return { ...member, email: userData.user?.email ?? null };
+        return memberView(member, userData.user ?? null);
       }),
     );
-    res.json({ business: { ...business, ...(await businessStats(business.id)), members } });
+    res.json({
+      business: {
+        ...business,
+        ...(await businessStats(business.id)),
+        members,
+        member_count: members.length,
+      },
+    });
   } catch (error) {
     console.error("Platform business lookup failed:", error);
     res.status(500).json({ message: "Unable to load business." });
