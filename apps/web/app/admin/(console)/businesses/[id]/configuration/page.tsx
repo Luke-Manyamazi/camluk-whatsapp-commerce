@@ -13,6 +13,21 @@ import {
 } from "@/components/admin/automation-panels";
 import { errorMessage } from "@/lib/query";
 
+const MATCH_LABEL: Record<string, string> = {
+  any: "Any keyword (whole words)",
+  all: "All keywords (whole words)",
+  exact: "Exact message",
+  contains: "Contains (also inside words)",
+  fallback: "Fallback (nothing else matched)",
+};
+const MATCH_HELP: Record<string, string> = {
+  any: '"hi" matches "Hi!" and "hi there", not "this". 4+ letter words also match plurals.',
+  all: "Every keyword must appear as a whole word.",
+  exact: "The whole message must be one of the keywords (punctuation ignored).",
+  contains: 'Keyword may sit inside another word: "hi" also matches "this". Use with care.',
+  fallback: "Replies when no other rule matches, unless your team replied in the last 24 hours.",
+};
+
 type Rule = {
   id: string;
   name: string;
@@ -63,6 +78,7 @@ export default function BusinessConfigurationPage() {
     responseText: "",
     actionType: "send_reply",
     priority: "0",
+    matchType: "any",
   });
   const [channel, setChannel] = useState({
     name: "",
@@ -90,6 +106,7 @@ export default function BusinessConfigurationPage() {
       responseText: "",
       actionType: "send_reply",
       priority: "0",
+      matchType: "any",
     });
   }
   function editRule(item: Rule) {
@@ -101,6 +118,7 @@ export default function BusinessConfigurationPage() {
       responseText: item.response_text ?? "",
       actionType: item.action_type,
       priority: String(item.priority),
+      matchType: item.match_type,
     });
   }
   async function saveRule(event: FormEvent) {
@@ -111,15 +129,18 @@ export default function BusinessConfigurationPage() {
     const payload = {
       name: rule.name.trim(),
       description: rule.description.trim() || null,
-      keywords: rule.keywords
-        .split(",")
-        .map((x) => x.trim())
-        .filter(Boolean),
+      keywords:
+        rule.matchType === "fallback"
+          ? []
+          : rule.keywords
+              .split(",")
+              .map((x) => x.trim())
+              .filter(Boolean),
       responseText: rule.responseText.trim() || null,
       actionType: rule.actionType,
       priority: Number(rule.priority) || 0,
       enabled: true,
-      matchType: "any",
+      matchType: rule.matchType,
       actionConfig: {},
     };
     try {
@@ -279,8 +300,10 @@ export default function BusinessConfigurationPage() {
                           {item.description || "No description"}
                         </p>
                         <p className="mt-2 text-xs text-fg-subtle">
-                          Keywords: {item.keywords.join(", ") || "none"} · Action:{" "}
-                          {item.action_type.replaceAll("_", " ")}
+                          {item.match_type === "fallback"
+                            ? "Fallback: answers when nothing else matches"
+                            : `${MATCH_LABEL[item.match_type] ?? item.match_type}: ${item.keywords.join(", ") || "none"}`}{" "}
+                          · Action: {item.action_type.replaceAll("_", " ")}
                         </p>
                       </div>
                       <div className="flex gap-2">
@@ -341,13 +364,35 @@ export default function BusinessConfigurationPage() {
                     />
                   </label>
                   <label className="text-xs text-fg-muted">
+                    Match
+                    <select
+                      value={rule.matchType}
+                      onChange={(e) => setRule({ ...rule, matchType: e.target.value })}
+                      className={input}
+                    >
+                      {Object.entries(MATCH_LABEL).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="mt-1 block text-[11px] text-fg-subtle">
+                      {MATCH_HELP[rule.matchType] ?? ""}
+                    </span>
+                  </label>
+                  <label className="text-xs text-fg-muted">
                     Keywords
                     <input
-                      required
-                      value={rule.keywords}
+                      required={rule.matchType !== "fallback"}
+                      disabled={rule.matchType === "fallback"}
+                      value={rule.matchType === "fallback" ? "" : rule.keywords}
                       onChange={(e) => setRule({ ...rule, keywords: e.target.value })}
                       className={input}
-                      placeholder="price, cost, how much"
+                      placeholder={
+                        rule.matchType === "fallback"
+                          ? "Not needed: answers when nothing else matches"
+                          : "hi, hello, price, how much"
+                      }
                     />
                   </label>
                   <label className="text-xs text-fg-muted">

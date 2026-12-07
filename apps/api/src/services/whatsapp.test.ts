@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseWhatsAppWebhook } from "./whatsapp.js";
+import { describeGraphError, parseWhatsAppWebhook } from "./whatsapp.js";
 
 test("parses inbound WhatsApp text messages with phone number and contact name", () => {
   const result = parseWhatsAppWebhook({
@@ -126,4 +126,15 @@ test("rule replies are sent for every action type that has reply text", async ()
   );
   assert.equal(ruleReplyToSend({ actionType: "add_tag", responseText: "  " }, ok), null);
   assert.equal(ruleReplyToSend({ actionType: "create_lead", responseText: null }, ok), null);
+});
+
+test("failed sends carry Meta's reason, not just the status code", () => {
+  assert.equal(
+    describeGraphError(400, {
+      error: { message: "(#131030) Recipient phone number not in allowed list", code: 131030 },
+    }),
+    "WhatsApp API request failed (400): (#131030) Recipient phone number not in allowed list [code 131030]",
+  );
+  assert.equal(describeGraphError(500, null), "WhatsApp API request failed (500)");
+  assert.equal(describeGraphError(401, { error: {} }), "WhatsApp API request failed (401)");
 });

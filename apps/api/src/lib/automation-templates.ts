@@ -1,4 +1,4 @@
-import type { AutomationActionType } from "../services/automation.js";
+import type { AutomationActionType, AutomationMatchType } from "../services/automation.js";
 
 /**
  * Ready-made automation rules. Replies may use {{business_name}}, {{phone}}, {{website}},
@@ -11,6 +11,8 @@ export type AutomationTemplate = {
   name: string;
   description: string;
   keywords: string[];
+  /** Defaults to "any" (whole words). "fallback" answers only when nothing else matches. */
+  matchType?: AutomationMatchType;
   actionType: AutomationActionType;
   priority: number;
   responseText: string | null;
@@ -18,6 +20,19 @@ export type AutomationTemplate = {
 };
 
 export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
+  {
+    key: "welcome",
+    name: "Welcome (when nothing else matches)",
+    description:
+      'Greets customers whose message matches no other rule, e.g. "Hi". Stays quiet for 24 hours after your last reply, so it never talks over your team.',
+    keywords: [],
+    matchType: "fallback",
+    actionType: "send_reply",
+    priority: 0,
+    responseText:
+      "Hi, welcome to {{business_name}}! How can we help you today? A member of our team will reply shortly.\nCall us: {{phone}}\nWebsite: {{website}}",
+    industries: "all",
+  },
   {
     key: "pricing",
     name: "Pricing enquiry",
