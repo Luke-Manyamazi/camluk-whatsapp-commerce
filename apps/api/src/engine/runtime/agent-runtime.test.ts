@@ -171,13 +171,45 @@ test("invalid tool input is rejected before the handler runs", async () => {
   assert.deepEqual(ran, []);
 });
 
-test("a model that never stops is halted by the step budget", async () => {
-  const provider = new ScriptedModelProvider([toolCall("notes__add", { text: "again" })]);
-  const { deps } = harness(provider);
-  await assert.rejects(
-    runAgent(agent({ maxSteps: 3 }), "brief", deps),
-    (error: unknown) => error instanceof EngineError && error.code === "budget_exceeded",
+test("on its last step, an agent must report instead of calling more tools", async () => {
+  const provider = new ScriptedModelProvider([
+    toolCall("notes__add", { text: "one" }),
+    toolCall("notes__add", { text: "two" }),
+    // Even if a model ignored tool_choice "none", the runtime does not run the call.
+    {
+      content: [
+        { type: "text", text: "Saved two notes; a third is still missing." },
+        { type: "tool_use", id: "late", name: "notes__add", input: { text: "three" } },
+      ],
+      stopReason: "tool_use",
+      usage: { inputTokens: 100, outputTokens: 50 },
+    },
+  ]);
+  const { deps, ran } = harness(provider);
+  const result = await runAgent(agent({ maxSteps: 3 }), "brief", deps);
+  assert.equal(result.text, "Saved two notes; a third is still missing.");
+  assert.equal(ran.length, 2);
+  assert.equal(provider.requests[0].toolChoice, undefined);
+  assert.equal(provider.requests[2].toolChoice, "none");
+  const last = provider.requests[2].messages.at(-1)!;
+  assert.ok(
+    last.content.some(
+      (block) => block.type === "text" && /Do not call any more tools/.test(block.text),
+    ),
   );
+});
+
+test("near the token budget, an agent reports what it has instead of failing", async () => {
+  const provider = new ScriptedModelProvider([
+    toolCall("notes__add", { text: "one" }),
+    finalText("Saved one note before the budget ran out."),
+  ]);
+  const { deps, ran } = harness(provider);
+  // 150 tokens used; another call plus a report would not fit in 2,500.
+  const result = await runAgent(agent({ maxTokens: 2_500 }), "brief", deps);
+  assert.equal(result.text, "Saved one note before the budget ran out.");
+  assert.equal(ran.length, 1);
+  assert.equal(provider.requests[1].toolChoice, "none");
 });
 
 test("token usage beyond the budget stops the run", async () => {

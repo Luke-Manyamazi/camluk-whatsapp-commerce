@@ -29,6 +29,8 @@ export interface ModelRequest {
   messages: ModelMessage[];
   tools: ToolSpec[];
   maxTokens: number;
+  /** "none": the tools stay defined (the history uses them) but the model may not call one. */
+  toolChoice?: "auto" | "none";
 }
 
 export interface ModelResponse {

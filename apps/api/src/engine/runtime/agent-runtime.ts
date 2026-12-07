@@ -62,6 +62,10 @@ export async function runAgent(
   let tokens = 0;
   let toolCalls = 0;
 
+  // When the next call would likely exceed the token budget, or this is the last step, the
+  // agent gets one final call without tools and must report what it has done. Work already
+  // saved (prospects, evidence, drafts) is then summarised instead of lost to a failure.
+  let wrapUp = false;
   for (let step = 1; step <= agent.maxSteps; step += 1) {
     const response = await deps.provider.generate({
       model: agent.model,
@@ -69,14 +73,17 @@ export async function runAgent(
       messages,
       tools,
       maxTokens: Math.min(4096, agent.maxTokens),
+      ...(wrapUp ? { toolChoice: "none" as const } : {}),
     });
-    tokens += response.usage.inputTokens + response.usage.outputTokens;
+    const callTokens = response.usage.inputTokens + response.usage.outputTokens;
+    tokens += callTokens;
     await deps.recordEvent("model_call", {
       step,
       provider: deps.provider.name,
       model: agent.model,
       stopReason: response.stopReason,
       usage: response.usage,
+      ...(wrapUp ? { wrapUp: true } : {}),
     });
     if (tokens > agent.maxTokens) {
       throw new EngineError(
@@ -86,9 +93,9 @@ export async function runAgent(
     }
 
     messages.push({ role: "assistant", content: response.content });
-    const calls = response.content.filter(
-      (block): block is ToolUseBlock => block.type === "tool_use",
-    );
+    const calls = wrapUp
+      ? []
+      : response.content.filter((block): block is ToolUseBlock => block.type === "tool_use");
     if (calls.length === 0) {
       const text = response.content
         .map((block) => (block.type === "text" ? block.text : ""))
@@ -102,7 +109,19 @@ export async function runAgent(
       toolCalls += 1;
       results.push(await executeToolCall(agent, call, deps));
     }
-    messages.push({ role: "user", content: results });
+    const content: ModelMessage["content"] = [...results];
+    // The next call re-reads everything so far, plus these results (about 4 characters a token).
+    const resultChars = results.reduce((sum, block) => sum + block.content.length, 0);
+    // Room is needed for that call and for a final report after it.
+    const nextCallEstimate = callTokens + Math.ceil(resultChars / 4) + 1000;
+    if (step + 1 >= agent.maxSteps || tokens + nextCallEstimate * 2.2 > agent.maxTokens) {
+      wrapUp = true;
+      content.push({
+        type: "text",
+        text: "You are about to run out of budget for this task. Do not call any more tools. Report now what you did, what you found and saved, and what is still missing.",
+      });
+    }
+    messages.push({ role: "user", content });
   }
 
   throw new EngineError(`Step budget exceeded (${agent.maxSteps} steps).`, "budget_exceeded");
