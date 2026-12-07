@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EngineError } from "../db.js";
+import { loadGrowthProfile } from "../growth/profile.js";
 import type { DiscoveryProvider } from "../research/discovery.js";
 import type { SafeFetcher } from "../research/fetcher.js";
 import { extractPage } from "../research/html.js";
@@ -190,14 +191,14 @@ const listInput = z
 export const prospectsList: ToolHandler<z.infer<typeof listInput>, unknown> = {
   key: "prospects.list",
   description:
-    "List this objective's prospects with their researched profile, need signals and contact availability.",
+    "List this objective's prospects with their researched profile (summary shortened), evidence IDs, contacts and latest score, plus idealCustomer: the regions, industries, sizes, need signal names and qualification threshold used for scoring.",
   riskClass: "read",
   input: listInput,
   async run(context, input) {
     const { rows } = await context.db.query(
       `select p.id, p.name, p.primary_domain, p.city, p.industry, p.status,
-              p.profile->>'summary' as summary, p.profile->'needSignals' as need_signals,
-              (select coalesce(json_agg(json_build_object('id', e.id, 'url', e.source_url, 'title', e.extracted_fields->>'title') order by e.fetched_at desc), '[]')
+              left(p.profile->>'summary', 600) as summary, p.profile->'needSignals' as need_signals,
+              (select coalesce(json_agg(json_build_object('id', e.id, 'url', e.source_url) order by e.fetched_at desc), '[]')
                  from public.prospect_evidence e
                 where e.business_id = p.business_id and e.prospect_company_id = p.id) as evidence,
               (select coalesce(json_agg(json_build_object('id', c.id, 'email', c.email, 'emailType', c.email_type, 'phone', c.phone)), '[]')
@@ -222,7 +223,11 @@ export const prospectsList: ToolHandler<z.infer<typeof listInput>, unknown> = {
         order by p.name limit 50`,
       [context.businessId, context.objectiveId, input.status ?? null],
     );
-    return { prospects: rows };
+    const profile = await loadGrowthProfile(context.db, context.businessId);
+    return {
+      prospects: rows,
+      idealCustomer: { ...profile.icp, qualifyThreshold: profile.qualifyThreshold },
+    };
   },
 };
 
