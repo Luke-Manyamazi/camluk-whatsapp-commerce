@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type pg from "pg";
-import { DemoModelProvider } from "../../src/engine/models/fake.js";
+import { DemoModelProvider, finalText } from "../../src/engine/models/fake.js";
+import type { ModelRequest } from "../../src/engine/models/types.js";
 import { createObjective } from "../../src/engine/orchestrator.js";
 import { EngineWorker } from "../../src/engine/queue/worker.js";
 import type { DiscoveredBusiness } from "../../src/engine/research/discovery.js";
@@ -51,7 +52,7 @@ before(async () => {
         host === "bravo.test.zw" ? "User-agent: *\nDisallow: /" : "User-agent: *\nAllow: /",
       );
     }
-    if (host === "acme.test.zw" && req.url === "/") {
+    if ((host === "acme.test.zw" || host === "echo.test.zw") && req.url === "/") {
       res.writeHead(200, { "content-type": "text/html" });
       return res.end(ACME_HTML);
     }
@@ -386,4 +387,68 @@ test("a failed research step for one business doesn't stop the objective", async
   assert.notEqual(rows[0].status, "running");
 
   await admin.query(`delete from public.business_agent_configs where business_id = $1`, [BUSINESS]);
+});
+
+test("if the Outreach Manager doesn't propose, the system proposes the campaign for approval", async () => {
+  const fetcher = new SafeFetcher({
+    db: pool,
+    minDelayMs: 0,
+    allowedPorts: new Set([String(port)]),
+    isAllowedAddress: (address) => address === "127.0.0.1",
+    resolveHost: (hostname, callback) =>
+      hostname.endsWith(".test.zw")
+        ? callback(null, [{ address: "127.0.0.1", family: 4 }])
+        : callback(new Error(`unknown host ${hostname}`), []),
+  });
+  const registry = testToolRegistry(pool, {
+    fetcher,
+    discovery: {
+      name: "fixture",
+      search: async () => [
+        {
+          name: "Echo Hardware",
+          websiteUrl: `http://echo.test.zw:${port}/`,
+          domain: "echo.test.zw",
+          address: "Harare",
+          phone: null,
+          category: "Hardware store",
+          source: "google_places",
+          sourceRef: "places/echo",
+        },
+      ],
+    },
+  });
+  // Same as the demo model, except the Outreach Manager never calls campaign.propose.
+  const demo = new DemoModelProvider();
+  const provider = {
+    name: "demo-no-propose",
+    generate: (request: ModelRequest) =>
+      request.tools.some((tool) => tool.name === "campaign__propose")
+        ? Promise.resolve(finalText("I could not submit the proposal."))
+        : demo.generate(request),
+  };
+  const { objective } = await createObjective(pool, {
+    businessId: BUSINESS,
+    userId: OWNER,
+    text: "Find hardware stores in Harare that take WhatsApp orders",
+  });
+  await new EngineWorker({ db: pool, provider, registry, log: () => undefined }).runUntilIdle();
+
+  const approvals = await pool.query<{ status: string; payload: { recipients: unknown[] } }>(
+    "select status, payload from public.approval_requests where objective_id = $1",
+    [objective.id],
+  );
+  assert.equal(approvals.rows.length, 1);
+  assert.equal(approvals.rows[0].status, "pending");
+  assert.equal(approvals.rows[0].payload.recipients.length, 1);
+  const { rows } = await pool.query<{ status: string }>(
+    "select status from public.objectives where id = $1",
+    [objective.id],
+  );
+  assert.equal(rows[0].status, "awaiting_approval");
+  const audit = await pool.query(
+    "select 1 from public.audit_events where objective_id = $1 and action = 'campaign.proposed_by_system'",
+    [objective.id],
+  );
+  assert.equal(audit.rowCount, 1);
 });

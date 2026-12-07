@@ -3,7 +3,7 @@ import { describeOutcome, objectiveFunnel } from "./growth/outcome.js";
 import { type Queryable, withTransaction } from "./db.js";
 import { recordAudit, recordTaskEvent } from "./governance/audit.js";
 import type { ApprovalRequest } from "./governance/approvals.js";
-import { applyCampaignDecision } from "./growth/campaigns.js";
+import { applyCampaignDecision, proposeCampaign } from "./growth/campaigns.js";
 import { createMessagesForApprovedCampaign } from "./outreach/messages.js";
 
 export interface PlanStep {
@@ -223,7 +223,8 @@ export async function refreshObjectiveStatus(
         where business_id = $1 and objective_id = $2 and status = 'pending' limit 1`,
       [businessId, objectiveId],
     );
-    const proposed = Boolean(pending.rowCount);
+    let proposed = Boolean(pending.rowCount);
+    if (!proposed) proposed = await proposeIfAgentDidNot(db, businessId, objectiveId);
     const summary = describeOutcome(await objectiveFunnel(db, businessId, objectiveId), proposed);
     await setObjectiveStatus(
       db,
@@ -233,6 +234,59 @@ export async function refreshObjectiveStatus(
       { summary },
     );
   }
+}
+
+/**
+ * Safety net: when every step has finished, there are pitches ready and nothing has been
+ * proposed for this objective yet (for example the Outreach Manager's call was rejected
+ * for its length and it ran out of budget), the system proposes the campaign itself. It
+ * still only waits for a person's approval: nothing is sent.
+ */
+async function proposeIfAgentDidNot(
+  db: Queryable,
+  businessId: string,
+  objectiveId: string,
+): Promise<boolean> {
+  const earlier = await db.query(
+    `select 1 from public.approval_requests
+      where business_id = $1 and objective_id = $2 and action_type = 'campaign_launch' limit 1`,
+    [businessId, objectiveId],
+  );
+  if (earlier.rowCount) return false;
+  const { rows } = await db.query<{ id: string; text: string; task_id: string | null }>(
+    `select o.id, o.text,
+            (select t.id from public.agent_tasks t
+              where t.business_id = o.business_id and t.objective_id = o.id
+              order by (t.agent_key = 'outreach_manager') desc, t.finished_at desc nulls last
+              limit 1) as task_id
+       from public.objectives o where o.business_id = $1 and o.id = $2`,
+    [businessId, objectiveId],
+  );
+  const objective = rows[0];
+  if (!objective?.task_id) return false;
+  const proposed = await proposeCampaign(db, {
+    businessId,
+    objectiveId,
+    taskId: objective.task_id,
+    agentKey: "outreach_manager",
+    name: `Outreach: ${objective.text}`.slice(0, 150),
+    summary:
+      "Proposed by the system because the Outreach Manager did not submit it. Review each pitch and recipient before approving.",
+    dailySendLimit: 5,
+  });
+  if (proposed) {
+    await recordAudit(db, {
+      businessId,
+      actorType: "system",
+      action: "campaign.proposed_by_system",
+      targetType: "prospect_campaign",
+      targetId: proposed.campaignId,
+      objectiveId,
+      approvalId: proposed.approvalId,
+      metadata: { recipients: proposed.recipients },
+    });
+  }
+  return Boolean(proposed);
 }
 
 /** Applies a human approval decision to the objective it belongs to. */
