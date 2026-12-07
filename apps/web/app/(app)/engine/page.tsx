@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { ACTIVE_STATUSES, formatDateTime, type ObjectiveSummary } from "@/lib/engine";
 import { errorMessage } from "@/lib/query";
@@ -78,6 +78,14 @@ export default function EnginePage() {
   });
 
   const list = objectives.data?.objectives ?? [];
+  const existingId =
+    submit.error instanceof ApiError &&
+    submit.error.status === 409 &&
+    typeof submit.error.data === "object" &&
+    submit.error.data !== null &&
+    "existingObjectiveId" in submit.error.data
+      ? String(submit.error.data.existingObjectiveId)
+      : null;
   const ready = text.trim().length >= 10;
 
   return (
@@ -137,6 +145,17 @@ export default function EnginePage() {
               {submit.error && (
                 <p className="text-sm text-danger">
                   {errorMessage(submit.error, "Unable to start the objective.")}
+                  {existingId && (
+                    <>
+                      {" "}
+                      <Link
+                        href={`/engine/objectives/${existingId}`}
+                        className="font-semibold underline"
+                      >
+                        Open it
+                      </Link>
+                    </>
+                  )}
                 </p>
               )}
               <kbd className="hidden text-[11px] text-fg-subtle sm:inline">⌘ Enter</kbd>

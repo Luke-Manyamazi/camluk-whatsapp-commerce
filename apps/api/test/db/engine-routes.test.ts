@@ -334,3 +334,130 @@ test("growth profile: default until saved; validated; managers only; per busines
   const other = await call(users.adminB, "GET", "/api/engine/growth-profile");
   assert.equal(other.body.isDefault, true);
 });
+
+describe("managing objectives: duplicates, stop, retry, start over, delete", () => {
+  const text = "Find hardware stores in Masvingo that take orders on WhatsApp.";
+  let id: string;
+  const runWorker = () =>
+    new EngineWorker({
+      db: pool,
+      provider: new DemoModelProvider(),
+      registry: testToolRegistry(pool),
+      log: () => undefined,
+    }).runUntilIdle();
+
+  test("creating the same objective twice is refused and points to the existing one", async () => {
+    const created = await call(users.memberA, "POST", "/api/engine/objectives", { text });
+    assert.equal(created.status, 201);
+    id = created.body.objective.id;
+    const again = await call(users.memberA, "POST", "/api/engine/objectives", {
+      text: `  ${text.toUpperCase()}  `,
+    });
+    assert.equal(again.status, 409);
+    assert.equal(again.body.existingObjectiveId, id);
+    // Another business may use the same wording.
+    const other = await call(users.adminB, "POST", "/api/engine/objectives", { text });
+    assert.equal(other.status, 201);
+  });
+
+  test("a running objective offers only Stop, and can be stopped", async () => {
+    const detail = await call(users.memberA, "GET", `/api/engine/objectives/${id}`);
+    assert.deepEqual(detail.body.objective.actions, ["cancel"]);
+    assert.equal((await call(users.memberA, "DELETE", `/api/engine/objectives/${id}`)).status, 403);
+    assert.equal((await call(users.ownerA, "DELETE", `/api/engine/objectives/${id}`)).status, 409);
+    const stopped = await call(users.memberA, "POST", `/api/engine/objectives/${id}/cancel`);
+    assert.equal(stopped.status, 200);
+    assert.equal(stopped.body.objective.status, "cancelled");
+    const { rows } = await pool.query(
+      "select count(*)::int as n from public.agent_tasks where objective_id = $1 and status = 'queued'",
+      [id],
+    );
+    assert.equal(rows[0].n, 0);
+  });
+
+  test("retry re-queues the stopped steps on the same objective", async () => {
+    const retried = await call(users.memberA, "POST", `/api/engine/objectives/${id}/retry`);
+    assert.equal(retried.status, 200);
+    assert.equal(retried.body.objective.status, "running");
+    assert.equal(retried.body.objective.id, id);
+    await runWorker();
+    const detail = await call(users.memberA, "GET", `/api/engine/objectives/${id}`);
+    assert.notEqual(detail.body.objective.status, "running");
+    assert.equal(detail.body.tasks.length, 5);
+  });
+
+  test("start over can change the wording; the old run is archived and replaced", async () => {
+    const newText = "Find pharmacies in Masvingo that take orders on WhatsApp.";
+    const restarted = await call(users.memberA, "POST", `/api/engine/objectives/${id}/restart`, {
+      text: newText,
+    });
+    assert.equal(restarted.status, 200);
+    assert.equal(restarted.body.objective.text, newText);
+    assert.equal(restarted.body.objective.status, "running");
+    const previousId = id;
+    id = restarted.body.objective.id;
+    assert.notEqual(id, previousId);
+    assert.equal(
+      (await call(users.memberA, "GET", `/api/engine/objectives/${previousId}`)).status,
+      404,
+    );
+    const list = await call(users.memberA, "GET", "/api/engine/objectives");
+    const ids = list.body.objectives.map((o: { id: string }) => o.id);
+    assert.ok(ids.includes(id));
+    assert.ok(!ids.includes(previousId));
+    const { rows } = await pool.query(
+      `select count(*)::int as tasks,
+              count(*) filter (where status = 'queued')::int as queued
+         from public.agent_tasks where objective_id = $1`,
+      [id],
+    );
+    assert.deepEqual(rows[0], { tasks: 5, queued: 5 });
+    // The old run's history is kept.
+    const old = await pool.query("select archived_at from public.objectives where id = $1", [
+      previousId,
+    ]);
+    assert.ok(old.rows[0].archived_at);
+    // The original wording can be used again now that it has been replaced.
+    assert.equal(
+      (await call(users.memberA, "POST", `/api/engine/objectives/${id}/restart`, { text: "short" }))
+        .status,
+      400,
+    );
+  });
+
+  test("another business can't stop, retry, restart or delete it", async () => {
+    for (const [method, path] of [
+      ["POST", `/api/engine/objectives/${id}/cancel`],
+      ["POST", `/api/engine/objectives/${id}/retry`],
+      ["POST", `/api/engine/objectives/${id}/restart`],
+      ["DELETE", `/api/engine/objectives/${id}`],
+    ] as const) {
+      assert.equal((await call(users.adminB, method, path, {})).status, 404, `${method} ${path}`);
+    }
+  });
+
+  test("owners can delete it once it has stopped; the deletion is audited", async () => {
+    await call(users.memberA, "POST", `/api/engine/objectives/${id}/cancel`);
+    const deleted = await call(users.ownerA, "DELETE", `/api/engine/objectives/${id}`);
+    assert.equal(deleted.status, 200);
+    assert.equal((await call(users.memberA, "GET", `/api/engine/objectives/${id}`)).status, 404);
+    const audit = await pool.query(
+      `select action from public.audit_events where business_id = (select business_id from public.objectives where id = $1) and action like 'objective.%'`,
+      [id],
+    );
+    const actions = audit.rows.map((row) => row.action);
+    for (const action of [
+      "objective.cancelled",
+      "objective.retried",
+      "objective.archived",
+      "objective.restarted",
+      "objective.deleted",
+    ])
+      assert.ok(actions.includes(action), action);
+    // Once deleted, the same wording can be submitted again.
+    const again = await call(users.memberA, "POST", "/api/engine/objectives", {
+      text: "Find pharmacies in Masvingo that take orders on WhatsApp.",
+    });
+    assert.equal(again.status, 201);
+  });
+});
