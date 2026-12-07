@@ -3,15 +3,27 @@
 -- and outreach can be tailored to the business instead of knowing only its name.
 
 alter table public.businesses
-    add column industry text,
-    add column description text,
-    add column city text,
-    add column country text,
-    add column phone text,
-    add column email text,
-    add column website text,
-    add column timezone text not null default 'Africa/Harare',
-    add column currency text not null default 'USD';
+    add column if not exists industry text,
+    add column if not exists description text,
+    add column if not exists city text,
+    add column if not exists country text,
+    add column if not exists phone text,
+    add column if not exists email text,
+    add column if not exists website text,
+    add column if not exists timezone text not null default 'Africa/Harare',
+    add column if not exists currency text not null default 'USD';
+
+-- Safe to re-run: some databases already had these columns added by hand.
+alter table public.businesses
+    drop constraint if exists businesses_industry_len,
+    drop constraint if exists businesses_description_len,
+    drop constraint if exists businesses_city_len,
+    drop constraint if exists businesses_country_len,
+    drop constraint if exists businesses_phone_len,
+    drop constraint if exists businesses_email_len,
+    drop constraint if exists businesses_website_len,
+    drop constraint if exists businesses_timezone_len,
+    drop constraint if exists businesses_currency_code;
 
 alter table public.businesses
     add constraint businesses_industry_len check (industry is null or char_length(industry) <= 80),
