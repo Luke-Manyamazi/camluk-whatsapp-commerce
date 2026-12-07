@@ -158,3 +158,50 @@ test("provider selection: Places, then Claude web search, then a clear error", a
   const none = createDiscoveryProvider({});
   await assert.rejects(none.search({ query: "abc" }), /set ANTHROPIC_API_KEY/);
 });
+
+test("retries without a location when web search doesn't support the country", async () => {
+  const requests: Array<Record<string, any>> = [];
+  const client = {
+    async create(body: Record<string, unknown>) {
+      requests.push(structuredClone(body));
+      const tools = body.tools as Array<Record<string, any>>;
+      if (tools[0].user_location)
+        throw new Error(
+          "400 tools.0.web_search_20250305: Country code ZW is not supported. (type: invalid_request_error)",
+        );
+      return {
+        stop_reason: "tool_use",
+        content: [
+          searchResults(["https://www.masvingohardware.co.zw/"]),
+          report([{ name: "Masvingo Hardware", websiteUrl: "https://masvingohardware.co.zw" }]),
+        ],
+      };
+    },
+  };
+  const found = await new ClaudeWebDiscovery({ client }).search({
+    query: "hardware stores in Masvingo",
+    regionCode: "ZW",
+  });
+  assert.deepEqual(
+    found.map((b) => b.name),
+    ["Masvingo Hardware"],
+  );
+  assert.equal(requests.length, 2);
+  assert.equal((requests[1].tools as Array<Record<string, any>>)[0].user_location, undefined);
+  assert.match(String(requests[1].messages[0].content), /Zimbabwe/);
+});
+
+test("other errors are not retried", async () => {
+  let calls = 0;
+  const client = {
+    async create() {
+      calls++;
+      throw new Error("529 overloaded");
+    },
+  };
+  await assert.rejects(
+    new ClaudeWebDiscovery({ client }).search({ query: "x", regionCode: "ZW" }),
+    /overloaded/,
+  );
+  assert.equal(calls, 1);
+});
