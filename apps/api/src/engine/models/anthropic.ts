@@ -30,6 +30,7 @@ export class AnthropicModelProvider implements ModelProvider {
       model: request.model,
       max_tokens: request.maxTokens,
       system: request.system,
+      ...(request.toolChoice === "none" ? { tool_choice: { type: "none" as const } } : {}),
       tools: request.tools.map((tool) => ({
         name: tool.name,
         description: tool.description,
