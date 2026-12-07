@@ -24,6 +24,18 @@ export function clearActiveBusinessId(): void {
   window.dispatchEvent(new CustomEvent("camluk:business-changed", { detail: null }));
 }
 
+/** An API error response, with its status and JSON body (for fields beyond `message`). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly data: unknown,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   // The live demo answers from sample data and never calls the API.
   if (isDemoMode()) return (await demoFetch(path, options)) as T;
@@ -59,7 +71,11 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     const message =
       typeof data === "object" && data !== null ? data.message || data.error : undefined;
 
-    throw new Error(message || `API request failed (${response.status}).`);
+    throw new ApiError(
+      message || `API request failed (${response.status}).`,
+      response.status,
+      data,
+    );
   }
 
   return data as T;

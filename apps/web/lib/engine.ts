@@ -25,7 +25,11 @@ export interface ObjectiveSummary {
   tasks_total: number;
   tasks_succeeded: number;
   approvals_pending: number;
+  /** What the signed-in user may do with it now (absent in the demo). */
+  actions?: ObjectiveAction[];
 }
+
+export type ObjectiveAction = "retry" | "restart" | "cancel" | "delete";
 
 export interface EngineTask {
   id: string;

@@ -81,6 +81,41 @@ export interface Objective {
 
 const TERMINAL: ObjectiveStatus[] = ["completed", "failed", "cancelled"];
 
+/**
+ * Inserts one task per plan step for an objective, wiring dependencies by step name.
+ * Used when an objective is created and when it is started over.
+ */
+export async function insertPlanTasks(
+  db: Queryable,
+  objective: Pick<Objective, "id" | "business_id" | "text">,
+  plan: PlanStep[],
+): Promise<Record<string, string>> {
+  const taskIds: Record<string, string> = {};
+  for (const step of plan) {
+    const dependsOn = step.dependsOn.map((name) => {
+      const id = taskIds[name];
+      if (!id) throw new Error(`Plan step ${step.step} depends on unknown step ${name}`);
+      return id;
+    });
+    const task = await db.query<{ id: string }>(
+      `insert into public.agent_tasks
+         (business_id, objective_id, agent_key, title, input, idempotency_key, depends_on)
+       values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+      [
+        objective.business_id,
+        objective.id,
+        step.agent,
+        step.title,
+        JSON.stringify({ objective: objective.text, step: step.step }),
+        `${objective.id}:${step.step}`,
+        dependsOn,
+      ],
+    );
+    taskIds[step.step] = task.rows[0].id;
+  }
+  return taskIds;
+}
+
 /** Creates an objective and its task graph atomically. */
 export async function createObjective(
   db: pg.Pool,
@@ -94,29 +129,7 @@ export async function createObjective(
       [input.businessId, input.userId, input.text.trim(), JSON.stringify(plan)],
     );
     const objective = rows[0];
-    const taskIds: Record<string, string> = {};
-    for (const step of plan) {
-      const dependsOn = step.dependsOn.map((name) => {
-        const id = taskIds[name];
-        if (!id) throw new Error(`Plan step ${step.step} depends on unknown step ${name}`);
-        return id;
-      });
-      const task = await client.query<{ id: string }>(
-        `insert into public.agent_tasks
-           (business_id, objective_id, agent_key, title, input, idempotency_key, depends_on)
-         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-        [
-          input.businessId,
-          objective.id,
-          step.agent,
-          step.title,
-          JSON.stringify({ objective: objective.text, step: step.step }),
-          `${objective.id}:${step.step}`,
-          dependsOn,
-        ],
-      );
-      taskIds[step.step] = task.rows[0].id;
-    }
+    const taskIds = await insertPlanTasks(client, objective, plan);
     await recordAudit(client, {
       businessId: input.businessId,
       actorType: "user",

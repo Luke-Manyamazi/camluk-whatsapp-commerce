@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import ApprovalCard from "@/components/engine/ApprovalCard";
+import ObjectiveActions from "@/components/engine/ObjectiveActions";
 import ProspectTable from "@/components/engine/ProspectTable";
 import StatusBadge from "@/components/engine/StatusBadge";
 import { apiFetch } from "@/lib/api";
@@ -14,6 +15,7 @@ import {
   useActiveRole,
   type Approval,
   type EngineTask,
+  type ObjectiveAction,
   type ObjectiveStatus,
   type ProspectSummary,
   type TaskEvent,
@@ -29,6 +31,7 @@ type Detail = {
     result_summary: string | null;
     created_at: string;
     completed_at: string | null;
+    actions?: ObjectiveAction[];
   };
   tasks: EngineTask[];
   approvals: Approval[];
@@ -139,6 +142,10 @@ export default function ObjectivePage({ params }: { params: Promise<{ id: string
                   {detail.data.objective.error && (
                     <p className="mt-3 text-sm text-danger">{detail.data.objective.error}</p>
                   )}
+                  <ObjectiveActions
+                    key={`${detail.data.objective.id}:${detail.data.objective.status}`}
+                    objective={detail.data.objective}
+                  />
                 </section>
 
                 {detail.data.approvals.length > 0 && (

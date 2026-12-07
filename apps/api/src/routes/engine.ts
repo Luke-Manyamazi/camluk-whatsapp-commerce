@@ -7,6 +7,15 @@ import { EngineError } from "../engine/db.js";
 import { decideApproval } from "../engine/governance/approvals.js";
 import { recordAudit } from "../engine/governance/audit.js";
 import { applyApprovalToObjective, createObjective } from "../engine/orchestrator.js";
+import {
+  allowedObjectiveActions,
+  cancelObjective,
+  deleteObjective,
+  findDuplicateObjective,
+  restartObjective,
+  retryObjective,
+  type ObjectiveAction,
+} from "../engine/objective-actions.js";
 import { normalizeDomain } from "../engine/research/normalize.js";
 import { growthProfileSchema, loadGrowthProfile } from "../engine/growth/profile.js";
 
@@ -44,6 +53,18 @@ function sendError(res: Response, error: unknown, fallback: string) {
 }
 
 const objectiveBody = z.object({ text: z.string().trim().min(10).max(4000) }).strict();
+const restartBody = z.object({ text: z.string().trim().min(10).max(4000).optional() }).strict();
+
+/** The actions the caller may take on an objective (deleting is for owners and admins). */
+function actionsFor(
+  req: AuthenticatedRequest,
+  status: Parameters<typeof allowedObjectiveActions>[0],
+  hasApprovedCampaign: boolean,
+): ObjectiveAction[] {
+  return allowedObjectiveActions(status, hasApprovedCampaign).filter(
+    (action) => action !== "delete" || isManager(req),
+  );
+}
 const decisionBody = z
   .object({
     decision: z.enum(["approved", "rejected"]),
@@ -139,6 +160,13 @@ export function createEngineRouter(options: EngineRouterOptions): Router {
       return res.status(400).json({ message: "Describe the objective in 10 to 4000 characters." });
     }
     try {
+      const duplicate = await findDuplicateObjective(db(), req.auth!.businessId, body.data.text);
+      if (duplicate)
+        return res.status(409).json({
+          message:
+            "You already have an objective that says this. Open it to see its results, or run it again from there.",
+          existingObjectiveId: duplicate.id,
+        });
       const { objective } = await createObjective(db(), {
         businessId: req.auth!.businessId,
         userId: req.auth!.userId,
@@ -160,16 +188,24 @@ export function createEngineRouter(options: EngineRouterOptions): Router {
                 count(t.id) filter (where t.status = 'succeeded')::int as tasks_succeeded,
                 (select count(*)::int from public.approval_requests a
                   where a.business_id = o.business_id and a.objective_id = o.id
-                    and a.status = 'pending') as approvals_pending
+                    and a.status = 'pending') as approvals_pending,
+                exists (select 1 from public.approval_requests a
+                  where a.business_id = o.business_id and a.objective_id = o.id
+                    and a.status = 'approved') as has_approved_campaign
            from public.objectives o
            left join public.agent_tasks t on t.business_id = o.business_id and t.objective_id = o.id
-          where o.business_id = $1
+          where o.business_id = $1 and o.archived_at is null
           group by o.id
           order by o.created_at desc
           limit 50`,
         [req.auth!.businessId],
       );
-      res.json({ objectives: rows });
+      res.json({
+        objectives: rows.map((row) => ({
+          ...row,
+          actions: actionsFor(req, row.status, row.has_approved_campaign),
+        })),
+      });
     } catch (error) {
       sendError(res, error, "Failed to load objectives.");
     }
@@ -181,7 +217,8 @@ export function createEngineRouter(options: EngineRouterOptions): Router {
     try {
       const businessId = req.auth!.businessId;
       const objective = await db().query(
-        "select * from public.objectives where business_id = $1 and id = $2",
+        `select * from public.objectives
+          where business_id = $1 and id = $2 and archived_at is null`,
         [businessId, id],
       );
       if (!objective.rows[0]) return res.status(404).json({ message: "Objective not found." });
@@ -201,9 +238,89 @@ export function createEngineRouter(options: EngineRouterOptions): Router {
           [businessId, id],
         ),
       ]);
-      res.json({ objective: objective.rows[0], tasks: tasks.rows, approvals: approvals.rows });
+      const hasApprovedCampaign = approvals.rows.some((row) => row.status === "approved");
+      res.json({
+        objective: {
+          ...objective.rows[0],
+          actions: actionsFor(req, objective.rows[0].status, hasApprovedCampaign),
+        },
+        tasks: tasks.rows,
+        approvals: approvals.rows,
+      });
     } catch (error) {
       sendError(res, error, "Failed to load objective.");
+    }
+  });
+
+  router.post("/objectives/:id/retry", async (req: AuthenticatedRequest, res) => {
+    const id = idParam(req.params.id);
+    if (!id) return res.status(404).json({ message: "Objective not found." });
+    try {
+      const objective = await retryObjective(db(), {
+        businessId: req.auth!.businessId,
+        objectiveId: id,
+        userId: req.auth!.userId,
+        ip: ip(req),
+      });
+      options.onWork?.();
+      res.json({ objective });
+    } catch (error) {
+      sendError(res, error, "Failed to retry objective.");
+    }
+  });
+
+  router.post("/objectives/:id/restart", async (req: AuthenticatedRequest, res) => {
+    const id = idParam(req.params.id);
+    if (!id) return res.status(404).json({ message: "Objective not found." });
+    const body = restartBody.safeParse(req.body ?? {});
+    if (!body.success)
+      return res.status(400).json({ message: "Describe the objective in 10 to 4000 characters." });
+    try {
+      const objective = await restartObjective(db(), {
+        businessId: req.auth!.businessId,
+        objectiveId: id,
+        userId: req.auth!.userId,
+        ip: ip(req),
+        text: body.data.text,
+      });
+      options.onWork?.();
+      res.json({ objective });
+    } catch (error) {
+      sendError(res, error, "Failed to restart objective.");
+    }
+  });
+
+  router.post("/objectives/:id/cancel", async (req: AuthenticatedRequest, res) => {
+    const id = idParam(req.params.id);
+    if (!id) return res.status(404).json({ message: "Objective not found." });
+    try {
+      const objective = await cancelObjective(db(), {
+        businessId: req.auth!.businessId,
+        objectiveId: id,
+        userId: req.auth!.userId,
+        ip: ip(req),
+      });
+      res.json({ objective });
+    } catch (error) {
+      sendError(res, error, "Failed to stop objective.");
+    }
+  });
+
+  router.delete("/objectives/:id", async (req: AuthenticatedRequest, res) => {
+    const id = idParam(req.params.id);
+    if (!id) return res.status(404).json({ message: "Objective not found." });
+    if (!isManager(req))
+      return res.status(403).json({ message: "Only owners and admins can delete objectives." });
+    try {
+      await deleteObjective(db(), {
+        businessId: req.auth!.businessId,
+        objectiveId: id,
+        userId: req.auth!.userId,
+        ip: ip(req),
+      });
+      res.json({ success: true });
+    } catch (error) {
+      sendError(res, error, "Failed to delete objective.");
     }
   });
 
