@@ -1,5 +1,5 @@
 import { supabase } from "../lib/supabase.js";
-import { evaluateAutomationRules } from "./automation-engine.js";
+import { evaluateAutomationRules, fallbackAllowed } from "./automation-engine.js";
 import { executeAutomationAction } from "./automation-actions.js";
 import { getWhatsAppChannelByPhoneNumberId, type WhatsAppChannel } from "./whatsapp-channels.js";
 
@@ -64,6 +64,17 @@ export async function resolveWhatsAppChannelByPhoneNumberId(phoneNumberId?: stri
   const legacy = legacyChannel();
   return legacy?.phoneNumberId === phoneNumberId ? legacy : null;
 }
+/**
+ * Meta's own explanation of a failed send, e.g. "(#131030) Recipient phone number not in
+ * allowed list", so the inbox and logs say why a reply failed. Error bodies hold no secrets.
+ */
+export function describeGraphError(status: number, body: unknown): string {
+  const error = (body as { error?: { message?: unknown; code?: unknown } } | null)?.error;
+  const detail = typeof error?.message === "string" ? error.message.trim() : "";
+  const code = typeof error?.code === "number" ? ` [code ${error.code}]` : "";
+  return `WhatsApp API request failed (${status})${detail ? `: ${detail.slice(0, 300)}` : ""}${code}`;
+}
+
 export async function sendWhatsAppText(
   to: string,
   text: string,
@@ -93,7 +104,7 @@ export async function sendWhatsAppText(
     }),
   });
   const raw = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(`WhatsApp API request failed (${response.status})`);
+  if (!response.ok) throw new Error(describeGraphError(response.status, raw));
   return {
     sent: true,
     mode: "meta",
@@ -206,7 +217,12 @@ async function storeAutomatedReply(
         failed_at: new Date().toISOString(),
       })
       .eq("id", pending.id);
-    throw error;
+    // The customer's message is already stored and the reply is marked failed with Meta's
+    // reason (and can be retried from the inbox). Don't fail the whole webhook: a 500 makes
+    // Meta retry and, if repeated, disable delivery to the webhook.
+    console.error("Automated WhatsApp reply failed:", message);
+    const delivery: WhatsAppSendResult = { sent: false, mode: "meta", message };
+    return { delivery, messageId: pending.id };
   }
 }
 export async function processWhatsAppStatusUpdate(
@@ -267,6 +283,28 @@ export function ruleReplyToSend(
   return text;
 }
 
+/** When the business last sent a message in this conversation (ignoring the one just stored). */
+async function lastOutboundAt(
+  conversationId: string,
+  excludeMessageId: string,
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("created_at")
+    .eq("conversation_id", conversationId)
+    .eq("direction", "outbound")
+    .neq("id", excludeMessageId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    // Fail quiet: without the history we don't risk talking over a live conversation.
+    console.error("Failed to read last outbound message:", error.message);
+    return new Date().toISOString();
+  }
+  return data?.created_at ?? null;
+}
+
 export async function processIncomingWhatsAppMessage(
   businessId: string,
   incoming: WhatsAppTextMessage,
@@ -319,7 +357,9 @@ export async function processIncomingWhatsAppMessage(
       message,
       automation: { matched: false, skipped: true, reason: "human-handoff" },
     };
-  const match = await evaluateAutomationRules(businessId, incoming.text);
+  const match = await evaluateAutomationRules(businessId, incoming.text, {
+    allowFallback: fallbackAllowed(await lastOutboundAt(conversation.id, message.id)),
+  });
   if (!match.matched) {
     const { error: logError } = await supabase.from("automation_logs").insert({
       business_id: businessId,

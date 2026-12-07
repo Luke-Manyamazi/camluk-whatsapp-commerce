@@ -227,3 +227,33 @@ describe("automation governance tables", () => {
     }
   });
 });
+
+describe("automation fallback match type", () => {
+  test("fallback rules need no keywords, unknown types are refused, and the migration re-runs", async () => {
+    const { rows } = await db.query(
+      `insert into public.businesses (name, slug) values ('Fallback', 'fallback-test') returning id`,
+    );
+    const business = rows[0].id as string;
+    await db.query(
+      `insert into public.automation_rules (business_id, name, match_type, keywords, response_text)
+       values ($1, 'Welcome', 'fallback', '{}', 'Hi! How can we help?')`,
+      [business],
+    );
+    await assert.rejects(
+      db.query(
+        `insert into public.automation_rules (business_id, name, match_type, keywords)
+         values ($1, 'Bad', 'regex', '{hi}')`,
+        [business],
+      ),
+    );
+    const file = migrationFiles().find((name) => name.includes("automation_fallback_match"));
+    assert.ok(file, "fallback migration exists");
+    await db.query(readFileSync(path.join(migrationsDir, file), "utf8"));
+    const constraints = await db.query(
+      `select count(*)::int as n from pg_constraint
+        where conrelid = 'public.automation_rules'::regclass
+          and contype = 'c' and pg_get_constraintdef(oid) like '%match_type%'`,
+    );
+    assert.equal(constraints.rows[0].n, 1);
+  });
+});

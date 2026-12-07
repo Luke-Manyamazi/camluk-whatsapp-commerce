@@ -10,6 +10,7 @@ import {
   deleteAutomationRule,
   getAutomationRuleById,
   getAutomationRules,
+  isAutomationMatchType,
   updateAutomationRule,
 } from "../services/automation.js";
 import {
@@ -413,9 +414,12 @@ router.post("/businesses/:id/automation", async (req, res) => {
     } = req.body ?? {};
     if (typeof name !== "string" || !name.trim())
       return res.status(400).json({ message: "Rule name is required." });
+    if (matchType !== undefined && !isAutomationMatchType(matchType))
+      return res.status(400).json({ message: "Unknown match type." });
+    const isFallback = matchType === "fallback";
     if (
       !Array.isArray(keywords) ||
-      keywords.length === 0 ||
+      (!isFallback && keywords.length === 0) ||
       keywords.some((k: unknown) => typeof k !== "string" || !k.trim())
     )
       return res.status(400).json({ message: "Keywords must be a non-empty array of strings." });
@@ -457,8 +461,14 @@ router.patch("/businesses/:id/automation/:ruleId", async (req, res) => {
       actionType,
       actionConfig,
     } = req.body ?? {};
+    if (matchType !== undefined && !isAutomationMatchType(matchType))
+      return res.status(400).json({ message: "Unknown match type." });
     const before = await getAutomationRuleById(String(req.params.ruleId), String(req.params.id));
     if (!before) return res.status(404).json({ message: "Automation rule not found." });
+    const nextMatchType = matchType ?? before.match_type;
+    const nextKeywords: unknown = keywords ?? before.keywords;
+    if (nextMatchType !== "fallback" && (!Array.isArray(nextKeywords) || nextKeywords.length === 0))
+      return res.status(400).json({ message: "Add at least one keyword, or use Fallback." });
     const rule = await updateAutomationRule(before.id, String(req.params.id), {
       name: typeof name === "string" ? name.trim() : undefined,
       description: typeof description === "string" ? description.trim() : description,
@@ -526,6 +536,7 @@ router.get("/businesses/:id/automation/templates", async (req, res) => {
       name: template.name,
       description: template.description,
       keywords: template.keywords,
+      matchType: template.matchType ?? "any",
       actionType: template.actionType,
       priority: template.priority,
       responseText: renderTemplateText(template.responseText, business),
@@ -562,7 +573,7 @@ router.post("/businesses/:id/automation/templates", async (req, res) => {
         description: template.description,
         enabled: true,
         priority: template.priority,
-        matchType: "any",
+        matchType: template.matchType ?? "any",
         keywords: template.keywords,
         responseText: renderTemplateText(template.responseText, business),
         actionType: template.actionType,

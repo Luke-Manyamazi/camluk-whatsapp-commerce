@@ -194,6 +194,7 @@ type Template = {
   name: string;
   description: string;
   keywords: string[];
+  matchType?: string;
   actionType: string;
   priority: number;
   responseText: string | null;
@@ -318,7 +319,9 @@ export function TemplatesPanel({
                         {template.description}
                       </span>
                       <span className="mt-2 block truncate text-xs text-fg-subtle">
-                        {template.keywords.join(", ")}
+                        {template.matchType === "fallback"
+                          ? "Answers when no other rule matches"
+                          : template.keywords.join(", ")}
                       </span>
                       {template.responseText && (
                         <span className="mt-2 flex gap-1.5 rounded-lg bg-surface-2 px-2.5 py-2 text-xs text-fg-soft">

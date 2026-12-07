@@ -1,6 +1,9 @@
 import { supabase } from "../lib/supabase.js";
 
-export type AutomationMatchType = "any" | "all" | "exact" | "contains";
+export const AUTOMATION_MATCH_TYPES = ["any", "all", "exact", "contains", "fallback"] as const;
+export type AutomationMatchType = (typeof AUTOMATION_MATCH_TYPES)[number];
+export const isAutomationMatchType = (value: unknown): value is AutomationMatchType =>
+  typeof value === "string" && (AUTOMATION_MATCH_TYPES as readonly string[]).includes(value);
 export type AutomationActionType =
   "send_reply" | "create_lead" | "update_lead" | "change_status" | "add_tag" | "human_handoff";
 export interface AutomationRule {
