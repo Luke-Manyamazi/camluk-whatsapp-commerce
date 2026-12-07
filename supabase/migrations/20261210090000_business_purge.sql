@@ -26,7 +26,7 @@ $$;
 
 revoke all on function public.engine_reject_mutation() from public, anon, authenticated;
 
-create function public.purge_business(p_business_id uuid, p_actor_id text)
+create or replace function public.purge_business(p_business_id uuid, p_actor_id text)
 returns jsonb
 language plpgsql
 set search_path = public
