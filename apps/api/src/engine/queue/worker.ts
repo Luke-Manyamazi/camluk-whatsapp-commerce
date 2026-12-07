@@ -248,13 +248,19 @@ export class EngineWorker {
       agent_key: string;
       title: string;
       output: { text?: string } | null;
+      status: string;
+      error: string | null;
     }>(
-      `select agent_key, title, output from public.agent_tasks
+      `select agent_key, title, output, status, error from public.agent_tasks
         where business_id = $1 and id = any($2) order by finished_at`,
       [task.business_id, task.depends_on],
     );
     const previous = rows
-      .map((row) => `- ${row.title} (${row.agent_key}): ${row.output?.text ?? "(no summary)"}`)
+      .map((row) =>
+        row.status === "succeeded"
+          ? `- ${row.title} (${row.agent_key}): ${row.output?.text ?? "(no summary)"}`
+          : `- ${row.title} (${row.agent_key}): did not finish (${row.error ?? row.status}). Work with what the other steps found.`,
+      )
       .join("\n");
     const input = task.input as { prospectId?: string; prospectName?: string; website?: string };
     const prospect = input.prospectId

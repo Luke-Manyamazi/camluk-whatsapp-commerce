@@ -182,15 +182,30 @@ export async function refreshObjectiveStatus(
   businessId: string,
   objectiveId: string,
 ): Promise<void> {
-  const { rows } = await db.query<{ status: string; n: string }>(
-    `select status, count(*)::text as n from public.agent_tasks
-      where business_id = $1 and objective_id = $2 group by status`,
+  // Per-prospect research tasks (fan-out tasks, which have a parent) are best effort: if one
+  // fails, the objective carries on with the research that succeeded.
+  const { rows } = await db.query<{ status: string; optional: boolean; n: string }>(
+    `select status, parent_task_id is not null as optional, count(*)::text as n
+       from public.agent_tasks
+      where business_id = $1 and objective_id = $2
+      group by status, parent_task_id is not null`,
     [businessId, objectiveId],
   );
-  const counts = Object.fromEntries(rows.map((row) => [row.status, Number(row.n)]));
+  const counts: Record<string, number> = {};
+  let blockingFailures = 0;
+  for (const row of rows) {
+    const n = Number(row.n);
+    const failedRow = row.status === "failed" || row.status === "dead";
+    if (failedRow && row.optional) {
+      counts.succeeded = (counts.succeeded ?? 0) + n; // finished, for status purposes
+      continue;
+    }
+    if (failedRow) blockingFailures += n;
+    counts[row.status] = (counts[row.status] ?? 0) + n;
+  }
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
 
-  if ((counts.dead ?? 0) + (counts.failed ?? 0) > 0) {
+  if (blockingFailures > 0) {
     // Downstream steps can never run once a dependency has failed.
     await db.query(
       `update public.agent_tasks set status = 'cancelled', finished_at = now()
