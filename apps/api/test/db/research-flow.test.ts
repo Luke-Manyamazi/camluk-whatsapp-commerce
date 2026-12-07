@@ -332,3 +332,58 @@ test("a failing business search is reported in the outcome", async () => {
     /The business search failed: Google Places search failed \(403\)/,
   );
 });
+
+test("a failed research step for one business doesn't stop the objective", async () => {
+  // Research fails for every business (the agent is turned off for this business); the
+  // objective must still go on to qualify, match, pitch and propose with what it has.
+  await admin.query(
+    `insert into public.business_agent_configs (business_id, agent_definition_id, template_version, enabled)
+     select $1, id, version, false from public.agent_definitions where key = 'web_researcher'`,
+    [BUSINESS],
+  );
+  const registry = testToolRegistry(pool, {
+    discovery: {
+      name: "fixture",
+      search: async () => [
+        {
+          name: "Delta Pharmacy",
+          websiteUrl: "http://delta.test.zw/",
+          domain: "delta.test.zw",
+          address: "Masvingo",
+          phone: null,
+          category: "Pharmacy",
+          source: "google_places",
+          sourceRef: "places/delta",
+        },
+      ],
+    },
+  });
+  const { objective } = await createObjective(pool, {
+    businessId: BUSINESS,
+    userId: OWNER,
+    text: "Find pharmacies in Masvingo that take orders on WhatsApp",
+  });
+  await new EngineWorker({
+    db: pool,
+    provider: new DemoModelProvider(),
+    registry,
+    log: () => undefined,
+  }).runUntilIdle();
+
+  const tasks = await pool.query<{ agent_key: string; status: string }>(
+    `select agent_key, status from public.agent_tasks where objective_id = $1 order by created_at`,
+    [objective.id],
+  );
+  const byAgent = Object.fromEntries(tasks.rows.map((row) => [row.agent_key, row.status]));
+  assert.equal(byAgent.web_researcher, "failed");
+  for (const agent of ["market_researcher", "qualifier", "solution_matcher", "copywriter"])
+    assert.equal(byAgent[agent], "succeeded", agent);
+  const { rows } = await pool.query<{ status: string }>(
+    "select status from public.objectives where id = $1",
+    [objective.id],
+  );
+  assert.notEqual(rows[0].status, "failed");
+  assert.notEqual(rows[0].status, "running");
+
+  await admin.query(`delete from public.business_agent_configs where business_id = $1`, [BUSINESS]);
+});
